@@ -1,24 +1,88 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>PyIDE - HTML based Python Playground</title>
-    
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Neko PyIDE - Browser Python Playground</title>
+    <link rel="icon" type="image/png" href="assets/favicon.png" />
+
     <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
     <!-- CodeMirror Core -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
-    
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css"
+    />
+
     <!-- CodeMirror Themes (Dark & Light) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/eclipse.min.css">
-	
-	<script src="coi-serviceworker.min.js"></script>
-    
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/eclipse.min.css"
+    />
+
+    <script>
+      // --- NEKO FLIGHT RECORDER ---
+      // This survives reloads and help us find "Ghost Reloads"
+      window.NekoLogger = {
+        key: 'neko_flight_recorder',
+        log(message) {
+          try {
+            const logs = JSON.parse(localStorage.getItem(this.key) || "[]");
+            logs.push({ t: new Date().toISOString(), msg: message });
+            localStorage.setItem(this.key, JSON.stringify(logs.slice(-50)));
+            console.log(`[NekoLog] ${message}`);
+          } catch (e) {}
+        },
+        dump() {
+          const logs = JSON.parse(localStorage.getItem(this.key) || "[]");
+          if (logs.length === 0) return "No logs found.";
+          return logs.map(l => `${l.t}: ${l.msg}`).join('\n');
+        }
+      };
+
+      window.addEventListener('load', () => {
+        const reloadReason = sessionStorage.getItem('coiReloadedBySelf');
+        if (reloadReason) {
+            window.NekoLogger.log(`PAGE RELOADED. Reason: ${reloadReason}`);
+            sessionStorage.removeItem('coiReloadedBySelf');
+        } else {
+            window.NekoLogger.log(`Fresh page load (no SW reload reason)`);
+        }
+        
+        // Show the flight recorder on every load to help debugging
+        console.groupCollapsed("Neko IDE: Flight Recorder (Previous Events)");
+        console.log(window.NekoLogger.dump());
+        console.groupEnd();
+      });
+
+      // --- GHOST SW CLEANUP ---
+      // Force unregister any worker that isn't from our current script
+      if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(regs => {
+              regs.forEach(reg => {
+                  if (reg.active && !reg.active.scriptURL.includes('coi-serviceworker')) {
+                      window.NekoLogger.log(`Unregistering ghost SW: ${reg.active.scriptURL}`);
+                      reg.unregister();
+                  }
+              });
+          });
+      }
+    </script>
+    <script src="coi-serviceworker.min.js"></script>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/edit/matchbrackets.min.js"></script>
@@ -28,413 +92,1718 @@
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
     <style>
-        /* --- THEME VARIABLES --- */
-        :root {
-            /* DARK THEME (Default) */
-            --bg-dark: #1e1e2e;
-            --bg-panel: #282a36;
-            --bg-header: #181825;
-            --bg-input: #44475a;
-            --accent: #bd93f9;
-            --accent-hover: #a578e6;
-            --text-main: #f8f8f2;
-            --text-dim: #6272a4;
-            --border: #44475a;
-            --success: #50fa7b;
-            --error: #ff5555;
-            --warning: #ffb86c;
-            --code-bg: #282a36;
+      :root {
+        --bg-dark: #0d1110;
+        --bg-panel: rgba(22, 28, 25, 0.9);
+        --bg-header: rgba(10, 14, 13, 0.86);
+        --bg-input: rgba(30, 38, 34, 0.92);
+        --accent: #10a37f;
+        --accent-hover: #0d8d6e;
+        --accent-soft: rgba(16, 163, 127, 0.14);
+        --text-main: #f4f7f5;
+        --text-dim: #98a29b;
+        --border: rgba(255, 255, 255, 0.08);
+        --success: #34d399;
+        --error: #fb7185;
+        --warning: #fbbf24;
+        --code-bg: #111715;
+        --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.35);
+        --radius-lg: 20px;
+        --radius-md: 14px;
+        --radius-sm: 10px;
+      }
+
+      [data-theme="light"] {
+        --bg-dark: #f4f7f5;
+        --bg-panel: rgba(255, 255, 255, 0.95);
+        --bg-header: rgba(248, 250, 249, 0.92);
+        --bg-input: #ffffff;
+        --accent: #0f9c78;
+        --accent-hover: #0d8265;
+        --accent-soft: rgba(15, 156, 120, 0.1);
+        --text-main: #18211d;
+        --text-dim: #6d7a72;
+        --border: rgba(24, 33, 29, 0.12);
+        --success: #047857;
+        --error: #e11d48;
+        --warning: #b45309;
+        --code-bg: #ffffff;
+        --shadow-lg: 0 24px 50px rgba(15, 23, 42, 0.1);
+      }
+
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: "Plus Jakarta Sans", sans-serif;
+        background:
+          radial-gradient(
+            circle at top left,
+            rgba(16, 163, 127, 0.16),
+            transparent 28%
+          ),
+          radial-gradient(
+            circle at top right,
+            rgba(255, 255, 255, 0.05),
+            transparent 22%
+          ),
+          var(--bg-dark);
+        color: var(--text-main);
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        transition:
+          background-color 0.3s,
+          color 0.3s;
+      }
+
+      body.resizing {
+        cursor: col-resize;
+        user-select: none;
+      }
+
+      header {
+        min-height: 68px;
+        background-color: var(--bg-header);
+        backdrop-filter: blur(16px);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 18px;
+        gap: 16px;
+        flex-shrink: 0;
+      }
+
+      .header-left,
+      .header-right {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+      }
+
+      .header-left {
+        flex: 1;
+        overflow: hidden;
+      }
+
+      .toolbar-wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        flex-wrap: nowrap;
+      }
+
+      .status-badge {
+        font-size: 0.68rem;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: var(--bg-input);
+        color: var(--text-dim);
+        border: 1px solid var(--border);
+        white-space: nowrap;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+
+      .status-badge.ready {
+        color: var(--success);
+        background: rgba(52, 211, 153, 0.1);
+      }
+      .status-badge.busy {
+        color: var(--warning);
+        background: rgba(251, 191, 36, 0.1);
+      }
+      .status-badge.error {
+        color: var(--error);
+        background: rgba(251, 113, 133, 0.1);
+      }
+
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+
+      .toolbar::-webkit-scrollbar {
+        display: none;
+      }
+
+      .toolbar .std-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        white-space: nowrap;
+      }
+
+      .toolbar-tools {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .lang-select {
+        width: 44px;
+        min-width: 44px;
+        height: 44px;
+        padding: 0;
+        background-color: rgba(255, 255, 255, 0.05);
+        background-image: 
+          url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2398a29b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3ccircle cx='12' cy='12' r='10'%3e%3c/circle%3e%3cline x1='2' y1='12' x2='22' y2='12'%3e%3c/line%3e%3cpath d='M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z'%3e%3c/path%3e%3c/svg%3e"),
+          url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2398a29b' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+        background-repeat: no-repeat;
+        background-position: center left 10px, center right 4px;
+        background-size: 18px, 10px;
+        border: 1px solid var(--border);
+        color: transparent;
+        border-radius: 12px;
+        cursor: pointer;
+        appearance: none;
+        -webkit-appearance: none;
+        transition: all 0.2s;
+        overflow: hidden;
+      }
+      .lang-select option {
+        color: var(--text-main);
+        background-color: var(--bg-dark);
+      }
+
+      .lang-select:hover,
+      .lang-select:focus {
+        border-color: var(--border);
+        outline: none;
+        box-shadow: none;
+        background-color: rgba(255, 255, 255, 0.08);
+      }
+
+      .workspace {
+        display: flex;
+        flex: 1;
+        overflow: hidden;
+        position: relative;
+      }
+      .main-area {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+        padding: 16px;
+      }
+      .split-view {
+        display: flex;
+        flex: 1;
+        flex-direction: row;
+        min-height: 0;
+        gap: 0;
+      }
+
+      .panel {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 150px;
+        min-height: 0;
+        background-color: var(--bg-panel);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow-lg);
+        overflow: hidden;
+      }
+
+      #editor-panel {
+        border-top-left-radius: var(--radius-lg);
+        border-bottom-left-radius: var(--radius-lg);
+      }
+
+      #console-panel {
+        border-top-right-radius: var(--radius-lg);
+        border-bottom-right-radius: var(--radius-lg);
+      }
+
+      .gutter {
+        width: 10px;
+        background: transparent;
+        cursor: col-resize;
+        transition: background-color 0.2s;
+        flex-shrink: 0;
+        z-index: 10;
+        position: relative;
+      }
+
+      .gutter::before {
+        content: "";
+        position: absolute;
+        inset: 12px 3px;
+        border-radius: 999px;
+        background: var(--border);
+      }
+
+      .gutter:hover::before,
+      .gutter.dragging::before {
+        background: var(--accent);
+      }
+
+      .panel-header {
+        padding: 12px 16px;
+        background-color: rgba(255, 255, 255, 0.02);
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--text-dim);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+        letter-spacing: 0.01em;
+      }
+
+      .console-clear-btn {
+        background: none;
+        border: none;
+        color: var(--text-dim);
+        font-size: 0.72rem;
+        cursor: pointer;
+        font-weight: 700;
+        padding: 4px 8px;
+        border-radius: 6px;
+        transition: all 0.2s;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        display: inline-flex;
+        align-items: center;
+      }
+      .console-clear-btn:hover {
+        color: var(--text-main);
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .console-label-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .editor-wrapper {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .CodeMirror {
+        height: 100% !important;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 14px;
+        line-height: 1.55;
+        background-color: var(--code-bg) !important;
+      }
+
+      .console-output {
+        flex: 1;
+        background-color: transparent;
+        color: var(--text-main);
+        padding: 16px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 13px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .log-entry {
+        margin-bottom: 2px;
+      }
+      .log-input {
+        color: var(--success);
+        font-weight: bold;
+      }
+      .log-error {
+        color: var(--error);
+      }
+
+      .log-system {
+        color: var(--text-dim);
+        font-style: italic;
+        font-size: 0.88em;
+        margin: 12px 0;
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        padding: 8px 0;
+      }
+
+      .log-plot {
+        display: block;
+        max-width: 100%;
+        border-radius: 12px;
+        margin: 10px 0;
+        background: white;
+        padding: 6px;
+        border: 1px solid var(--border);
+      }
+
+      .ai-sidebar {
+        width: 430px;
+        background: linear-gradient(
+          180deg,
+          rgba(18, 24, 21, 0.96),
+          rgba(14, 18, 17, 0.98)
+        );
+        border-left: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        transition:
+          width 0.3s ease,
+          background-color 0.3s,
+          transform 0.3s ease;
+        position: relative;
+        z-index: 50;
+        box-shadow: var(--shadow-lg);
+      }
+
+      [data-theme="light"] .ai-sidebar {
+        background: linear-gradient(
+          180deg,
+          rgba(248, 250, 249, 0.98),
+          rgba(242, 246, 244, 0.98)
+        );
+      }
+
+      .ai-sidebar.collapsed {
+        width: 0 !important;
+        border-left: none;
+        overflow: hidden;
+        box-shadow: none;
+        transform: translateX(100%);
+      }
+
+      .ai-resize-gutter {
+        width: 10px;
+        background: transparent;
+        cursor: col-resize;
+        position: relative;
+        flex-shrink: 0;
+        z-index: 12;
+        display: none;
+      }
+
+      .ai-resize-gutter::before {
+        content: "";
+        position: absolute;
+        inset: 12px 3px;
+        border-radius: 999px;
+        background: var(--border);
+      }
+
+      .ai-resize-gutter.active,
+      .ai-resize-gutter.resizing {
+        display: block;
+      }
+
+      .ai-resize-gutter:hover::before,
+      .ai-resize-gutter.resizing::before {
+        background: var(--accent);
+      }
+
+      .ai-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 18px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      .ai-header-main {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+
+      .neko-avatar-large,
+      .toolbar-avatar,
+      .message-avatar {
+        object-fit: cover;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.06);
+      }
+
+      .neko-avatar-large {
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        flex-shrink: 0;
+      }
+
+      .toolbar-avatar {
+        width: 24px;
+        height: 24px;
+        border-radius: 8px;
+        flex-shrink: 0;
+      }
+
+      .neko-copy {
+        min-width: 0;
+      }
+
+      .neko-title-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .neko-title {
+        font-size: 1rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .neko-badge {
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        border: 1px solid rgba(16, 163, 127, 0.2);
+        color: var(--accent);
+        font-size: 0.72rem;
+        font-weight: 700;
+      }
+
+      .neko-subtitle {
+        margin-top: 4px;
+        color: var(--text-dim);
+        font-size: 0.78rem;
+        line-height: 1.4;
+      }
+
+      .chat-history {
+        flex: 1;
+        overflow-y: auto;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .chat-message {
+        display: flex;
+        gap: 10px;
+        max-width: 100%;
+      }
+
+      .chat-message.user {
+        justify-content: flex-end;
+      }
+
+      .message-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 12px;
+        margin-top: 4px;
+        flex-shrink: 0;
+      }
+
+      .message-bubble {
+        max-width: calc(100% - 44px);
+        padding: 12px 14px;
+        border-radius: 18px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.04);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+      }
+
+      .chat-message.user .message-bubble {
+        max-width: 88%;
+        background: var(--accent-soft);
+        border-color: rgba(16, 163, 127, 0.22);
+      }
+
+      .message-badge {
+        display: inline-flex;
+        margin-bottom: 8px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text-dim);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .message-body {
+        font-size: 0.92rem;
+        line-height: 1.65;
+        word-break: break-word;
+      }
+
+      .message-body p:first-child {
+        margin-top: 0;
+      }
+      .message-body p:last-child {
+        margin-bottom: 0;
+      }
+      .chat-message.user .message-body {
+        white-space: pre-wrap;
+      }
+      .message-body code {
+        background: rgba(125, 125, 125, 0.16);
+        padding: 2px 5px;
+        border-radius: 6px;
+        font-family: "JetBrains Mono", monospace;
+        color: var(--accent);
+      }
+
+      .message-body pre {
+        background: rgba(0, 0, 0, 0.18);
+        padding: 12px;
+        border-radius: 12px;
+        overflow-x: auto;
+        margin: 10px 0;
+        border: 1px solid var(--border);
+      }
+
+      .task-panel,
+      .ai-settings-panel,
+      .chat-input-area {
+        border-top: 1px solid var(--border);
+      }
+
+      .task-panel,
+      .ai-settings-panel {
+        padding: 16px 18px;
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      .ai-settings-panel {
+        display: none;
+      }
+      .ai-settings-panel.active {
+        display: block;
+      }
+
+      .settings-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .settings-row label,
+      .task-label {
+        display: block;
+        font-size: 0.75rem;
+        margin-bottom: 6px;
+        color: var(--text-dim);
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+
+      .settings-row.full-span {
+        grid-column: 1 / -1;
+      }
+
+      .settings-row input,
+      .settings-row select,
+      .task-box,
+      .chat-input,
+      textarea.pkg-input {
+        width: 100%;
+        padding: 10px 12px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        border-radius: 12px;
+        font-family: inherit;
+        outline: none;
+        transition:
+          border-color 0.2s,
+          box-shadow 0.2s;
+      }
+
+      .settings-row input:focus,
+      .settings-row select:focus,
+      .task-box:focus,
+      .chat-input:focus,
+      textarea.pkg-input:focus {
+        border-color: rgba(16, 163, 127, 0.55);
+        box-shadow: 0 0 0 4px rgba(16, 163, 127, 0.12);
+      }
+
+      .task-box {
+        min-height: 78px;
+        resize: vertical;
+        margin-bottom: 12px;
+      }
+
+      .settings-hint {
+        margin-top: 12px;
+        font-size: 0.74rem;
+        color: var(--text-dim);
+        line-height: 1.5;
+      }
+
+      .settings-actions,
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 12px;
+        flex-wrap: wrap;
+      }
+
+      .ai-quick-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .pill-btn {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        border-radius: 999px;
+        padding: 8px 12px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .pill-btn:hover {
+        border-color: rgba(16, 163, 127, 0.28);
+        background: var(--accent-soft);
+      }
+
+      .chat-input-area {
+        padding: 16px 18px 18px;
+        background: rgba(255, 255, 255, 0.02);
+        display: flex;
+        gap: 10px;
+        flex-direction: column;
+        flex-shrink: 0;
+      }
+
+      .input-row {
+        display: flex;
+        gap: 10px;
+        align-items: flex-end;
+      }
+
+      .chat-input {
+        flex: 1;
+        resize: none;
+        min-height: 58px;
+        font-size: 0.92rem;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .icon-btn {
+        background: transparent;
+        border: 1px solid transparent;
+        color: var(--text-dim);
+        cursor: pointer;
+        font-size: 1.1rem;
+        padding: 8px;
+        border-radius: 12px;
+        transition: all 0.2s;
+        flex-shrink: 0;
+      }
+
+      .icon-btn:hover {
+        color: var(--text-main);
+        background: rgba(255, 255, 255, 0.05);
+        border-color: var(--border);
+      }
+
+      button.std-btn {
+        background-color: rgba(255, 255, 255, 0.04);
+        color: var(--text-main);
+        border: 1px solid var(--border);
+        padding: 10px 14px;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.2s;
+        font-family: "Plus Jakarta Sans", sans-serif;
+        font-weight: 600;
+        flex-shrink: 0;
+      }
+
+      button.std-btn:hover:not(:disabled) {
+        background-color: rgba(255, 255, 255, 0.08);
+        border-color: rgba(255, 255, 255, 0.14);
+      }
+
+      button.primary {
+        background-color: var(--accent);
+        color: #ffffff;
+        border-color: var(--accent);
+        padding-left: 22px;
+        padding-right: 22px;
+        margin-right: 12px;
+      }
+
+      button.primary:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+      }
+      button.stop-btn {
+        background-color: var(--error);
+        color: white;
+        border-color: var(--error);
+      }
+      button.stop-btn:hover {
+        background-color: #ef476f;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .neko-toggle {
+        background: linear-gradient(
+          135deg,
+          rgba(16, 163, 127, 0.15),
+          rgba(16, 163, 127, 0.05)
+        );
+        border-color: rgba(16, 163, 127, 0.3);
+        color: var(--text-main);
+      }
+
+      .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.58);
+        display: none;
+        justify-content: center;
+        align-items: center;
+        z-index: 100;
+        backdrop-filter: blur(8px);
+      }
+
+      .overlay.active {
+        display: flex;
+      }
+
+      .modal {
+        background: var(--bg-panel);
+        width: 500px;
+        padding: 24px;
+        border-radius: 20px;
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow-lg);
+        max-height: 85vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      textarea.pkg-input {
+        height: 80px;
+        font-family: "JetBrains Mono", monospace;
+        resize: vertical;
+        margin: 10px 0;
+      }
+
+      .installed-section {
+        margin-top: 20px;
+        border-top: 1px solid var(--border);
+        padding-top: 15px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+      }
+
+      .installed-header {
+        font-size: 0.9rem;
+        color: var(--text-dim);
+        margin-bottom: 10px;
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .pkg-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 8px;
+        overflow-y: auto;
+        padding-right: 5px;
+        max-height: 200px;
+      }
+
+      .pkg-badge {
+        background-color: var(--bg-input);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 8px 10px;
+        font-size: 0.8rem;
+        color: var(--text-main);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .pkg-name {
+        font-weight: 700;
+        color: var(--accent);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .pkg-ver {
+        font-size: 0.75rem;
+        color: var(--text-dim);
+        margin-top: 2px;
+      }
+
+      @media (max-width: 1024px) {
+        header {
+          padding: 12px 14px;
+        }
+        .ai-sidebar {
+          width: 380px;
+        }
+      }
+
+      @media (max-width: 768px) {
+        header {
+          padding: 10px 12px;
+          gap: 10px;
         }
 
-        /* LIGHT THEME OVERRIDES */
-        [data-theme="light"] {
-            --bg-dark: #f3f4f6;
-            --bg-panel: #ffffff;
-            --bg-header: #e5e7eb;
-            --bg-input: #ffffff;
-            --accent: #7c3aed;
-            --accent-hover: #6d28d9;
-            --text-main: #1f2937;
-            --text-dim: #6b7280;
-            --border: #d1d5db;
-            --success: #059669;
-            --error: #dc2626;
-            --warning: #d97706;
-            --code-bg: #ffffff;
+        .header-left {
+          flex: 1;
+          min-width: 0;
+          gap: 10px;
         }
-		
-		.toolbar .std-btn {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			gap: 6px;
-            white-space: nowrap; /* Prevent text wrap in toolbar */
-		}
 
-		.btn-icon {
-			width: 16px;
-			height: 16px;
-			fill: var(--success); 
-			flex-shrink: 0;
-		}
-
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-        body { margin: 0; padding: 0; font-family: 'Inter', sans-serif; background-color: var(--bg-dark); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; transition: background-color 0.3s, color 0.3s; }
-        
-        body.resizing { cursor: col-resize; user-select: none; }
-
-        header { height: 50px; background-color: var(--bg-header); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 15px; justify-content: space-between; flex-shrink: 0; transition: background-color 0.3s; gap: 10px; }
-        
-        .brand { font-weight: 600; font-size: 1.1rem; color: var(--accent); display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-        .status-badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; background: var(--bg-panel); color: var(--text-dim); border: 1px solid var(--border); white-space: nowrap; }
-        .status-badge.ready { color: var(--success); background: rgba(80, 250, 123, 0.1); }
-        .status-badge.busy { color: var(--warning); background: rgba(255, 184, 108, 0.1); }
-        .status-badge.error { color: var(--error); background: rgba(255, 85, 85, 0.1); }
-
-        .workspace { display: flex; flex: 1; overflow: hidden; position: relative; }
-        .main-area { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-        .split-view { display: flex; flex: 1; flex-direction: row; min-height: 0; }
-        
-        .panel { display: flex; flex-direction: column; flex: 1; min-width: 150px; min-height: 0; background-color: var(--bg-panel); transition: background-color 0.3s; }
-        
-        /* --- GUTTER STYLES --- */
-        .gutter { width: 8px; background-color: var(--bg-dark); cursor: col-resize; border-left: 1px solid var(--border); border-right: 1px solid var(--border); transition: background-color 0.2s; flex-shrink: 0; z-index: 10; }
-        .gutter:hover, .gutter.dragging { border-color: var(--accent); }
-
-        .panel-header { padding: 10px 15px; background-color: var(--bg-header); font-size: 0.85rem; font-weight: 500; color: var(--text-dim); display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); transition: background-color 0.3s; flex-shrink: 0; }
-        
-        .editor-wrapper { flex: 1; position: relative; overflow: hidden; }
-        .CodeMirror { height: 100% !important; font-family: 'JetBrains Mono', monospace; font-size: 14px; line-height: 1.5; background-color: var(--code-bg) !important;}
-
-        .console-output { flex: 1; background-color: var(--bg-panel); color: var(--text-main); padding: 15px; font-family: 'JetBrains Mono', monospace; font-size: 14px; overflow-y: auto; white-space: pre-wrap; word-wrap: break-word; transition: background-color 0.3s; -webkit-overflow-scrolling: touch; }
-        .log-entry { margin-bottom: 2px; }
-        .log-input { color: var(--success); font-weight: bold; }
-        .log-error { color: var(--error); }
-        .log-system { color: var(--text-dim); font-style: italic; font-size: 0.9em; margin: 10px 0; border-top: 1px solid var(--border); padding-top: 5px; border-bottom: 1px solid var(--border); padding-bottom: 5px;}
-        .log-plot { display: block; max-width: 100%; border-radius: 4px; margin: 10px 0; background: white; padding: 5px; border: 1px solid var(--border); }
-
-        /* AI Sidebar Desktop Default */
-        .ai-sidebar { width: 380px; background-color: var(--bg-dark); border-left: 1px solid var(--border); display: flex; flex-direction: column; transition: width 0.3s ease, background-color 0.3s; position: relative; z-index: 50; }
-        .ai-sidebar.collapsed { width: 0; border-left: none; overflow: hidden; }
-        
-        .chat-history { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 15px; -webkit-overflow-scrolling: touch; }
-        .chat-message { padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; line-height: 1.5; max-width: 95%; }
-        .chat-message.user { background-color: var(--bg-input); align-self: flex-end; color: var(--text-main); border-bottom-right-radius: 2px; border: 1px solid var(--border); }
-        .chat-message.ai { background-color: var(--bg-panel); align-self: flex-start; border: 1px solid var(--border); border-bottom-left-radius: 2px; }
-        .chat-message code { background: rgba(125, 125, 125, 0.2); padding: 2px 5px; border-radius: 3px; font-family: 'JetBrains Mono', monospace; color: var(--accent); }
-        .chat-message pre { background: var(--bg-header); padding: 10px; border-radius: 4px; overflow-x: auto; margin: 10px 0; border: 1px solid var(--border); }
-        
-        .chat-input-area { padding: 15px; background-color: var(--bg-header); border-top: 1px solid var(--border); display: flex; gap: 10px; flex-direction: column; flex-shrink: 0; }
-        .input-row { display: flex; gap: 10px; }
-        .chat-input { flex: 1; background-color: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; color: var(--text-main); padding: 10px; resize: none; height: 50px; font-family: inherit; }
-        
-        .ai-settings-panel { background-color: var(--bg-panel); padding: 15px; border-bottom: 1px solid var(--border); display: none; }
-        .ai-settings-panel.active { display: block; }
-        .settings-row { margin-bottom: 10px; }
-        .settings-row label { display: block; font-size: 0.75rem; margin-bottom: 5px; color: var(--text-dim); }
-        .settings-row input { width: 100%; padding: 8px; background: var(--bg-dark); border: 1px solid var(--border); color: var(--text-main); border-radius: 4px; font-family: 'JetBrains Mono', monospace; }
-
-        /* Toolbar / Buttons */
-        .toolbar { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-        .toolbar::-webkit-scrollbar { display: none; } /* Hide scrollbar for cleaner look */
-        
-        .icon-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 1.1rem; padding: 5px; border-radius: 4px;}
-        .icon-btn:hover { color: var(--text-main); background: var(--bg-panel); }
-        button.std-btn { background-color: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border); padding: 6px 12px; border-radius: 4px; font-size: 0.85rem; cursor: pointer; transition: all 0.2s; font-family: 'Inter', sans-serif; font-weight: 500; flex-shrink: 0; }
-        button.std-btn:hover:not(:disabled) { background-color: var(--border); }
-        button.primary { background-color: var(--accent); color: #fff; border-color: var(--accent); }
-        button.primary:hover:not(:disabled) { background-color: var(--accent-hover); }
-        button.stop-btn { background-color: var(--error); color: white; border-color: var(--error); }
-        button.stop-btn:hover { background-color: #ff3333; }
-        button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-        .overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center; z-index: 100; backdrop-filter: blur(2px); }
-        .overlay.active { display: flex; }
-        .modal { background: var(--bg-panel); width: 500px; padding: 25px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 10px 25px rgba(0,0,0,0.5); max-height: 85vh; display: flex; flex-direction: column; }
-        textarea.pkg-input { width: 100%; height: 80px; background: var(--bg-dark); border: 1px solid var(--border); color: var(--text-main); padding: 10px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; resize: vertical; margin: 10px 0; }
-        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
-        .installed-section { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px; overflow: hidden; display: flex; flex-direction: column; flex: 1; }
-        .installed-header { font-size: 0.9rem; color: var(--text-dim); margin-bottom: 10px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
-        .pkg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; overflow-y: auto; padding-right: 5px; max-height: 200px; }
-        .pkg-badge { background-color: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 0.8rem; color: var(--text-main); display: flex; flex-direction: column; }
-        .pkg-name { font-weight: 600; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .pkg-ver { font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
-
-        /* --- MOBILE / RESPONSIVE STYLES --- */
-        @media (max-width: 768px) {
-            header { padding: 0 10px; }
-            
-            /* Compact Header: Hide full logo text if tight, keep status */
-            .brand span:first-child { display: none; } 
-            .brand::before { content: "🐍"; display: inline-block; font-size: 1.2rem; }
-
-            /* Stack Editor and Console vertically */
-            .split-view { flex-direction: column; }
-            
-            /* Hide the drag gutter on mobile (resizing is messy with touch) */
-            .gutter { display: none; }
-            
-            /* Force panels to split 50/50 vertically initially */
-            .panel { width: 100% !important; flex: 1 !important; height: auto !important; }
-
-            /* Make AI sidebar a full-screen overlay */
-            .ai-sidebar {
-                position: absolute;
-                top: 0; left: 0; right: 0; bottom: 0;
-                width: 100% !important;
-                border-left: none;
-                z-index: 200; /* Sit above editor/console */
-            }
-
-            /* When collapsed, hide completely or move off-screen */
-            .ai-sidebar.collapsed { width: 0 !important; display: none; }
-
-            /* Mobile Modal Adjustments */
-            .modal { width: 90%; padding: 15px; max-height: 90vh; }
-            .pkg-grid { grid-template-columns: 1fr; } /* List view for pkgs */
-
-            /* Bigger touch targets */
-            button.std-btn { padding: 8px 12px; }
-            
-            /* Prevent zoom on inputs for iOS */
-            input, textarea { font-size: 16px !important; }
-            .CodeMirror { font-size: 13px; } /* Slightly smaller code to fit more */
+        .status-badge {
+          display: none;
         }
+        #btn-packages {
+          display: none;
+        }
+        .neko-toggle span {
+          display: none;
+        }
+        .toolbar-wrap {
+          width: 100%;
+          justify-content: space-between;
+        }
+        .lang-select {
+          width: 40px;
+          min-width: 40px;
+          height: 38px;
+          background-position: center left 8px, center right 2px;
+          background-size: 16px, 9px;
+        }
+        .toolbar-tools {
+          gap: 6px;
+        }
+
+        .split-view {
+          flex-direction: column;
+        }
+        .gutter {
+          display: none;
+        }
+        .panel {
+          width: 100% !important;
+          flex: 1 !important;
+          height: auto !important;
+        }
+        #editor-panel,
+        #console-panel {
+          border-radius: 18px;
+        }
+
+        .main-area {
+          padding: 12px;
+        }
+
+        .ai-resize-gutter {
+          display: none !important;
+        }
+        .ai-sidebar {
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          width: 100% !important;
+          border-left: none;
+          z-index: 200;
+        }
+
+        .ai-sidebar.collapsed {
+          width: 0 !important;
+          display: none;
+        }
+        .settings-grid {
+          grid-template-columns: 1fr;
+        }
+        .modal {
+          width: 92%;
+          padding: 16px;
+          max-height: 90vh;
+        }
+        .pkg-grid {
+          grid-template-columns: 1fr;
+        }
+        button.std-btn {
+          padding: 8px 10px;
+          height: 38px;
+        }
+        .neko-toggle {
+          padding: 0 10px !important;
+          width: 44px;
+          height: 38px;
+          justify-content: center;
+        }
+        .neko-toggle img {
+          margin: 0 !important;
+        }
+        input,
+        textarea,
+        select {
+          font-size: 16px !important;
+        }
+        .CodeMirror {
+          font-size: 13px;
+        }
+      }
     </style>
-</head>
-<body>
-
+  </head>
+  <body>
     <header>
-        <div class="brand">
-            <span>🐍 PyIDE - HTML based Python Playground</span>
-            <span id="status" class="status-badge">Initializing...</span>
-        </div>
-        <div class="toolbar">
-            <button id="btn-theme" class="icon-btn" title="Toggle Theme">🌙</button>
-            <div style="width: 1px; height: 20px; background: var(--border); margin: 0 5px; flex-shrink: 0;"></div>
-            <button id="btn-packages" class="std-btn">📦 Packages</button>
-			<button id="btn-ai-toggle" class="std-btn" style="border-color: var(--accent); color: var(--accent);">
-				<svg class="btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-					<path d="M9 2L10.5 7.5L16 9L10.5 10.5L9 16L7.5 10.5L2 9L7.5 7.5L9 2Z"/>
-					<path d="M17 15L18 18L21 19L18 20L17 23L16 20L13 19L16 18L17 15Z"/>
-				</svg>
-				AI
-			</button>
-            <button id="btn-clear" class="std-btn">Clear</button>
+      <div class="header-left">
+        <div class="toolbar-wrap">
+          <div class="toolbar">
             <button id="btn-run" class="std-btn primary" disabled>
-                <span>▶</span> Run
+              <span id="run-icon">▶</span>
+              <span id="run-label" data-i18n="run">Run</span>
             </button>
+            <button id="btn-packages" class="std-btn">
+              📦 <span data-i18n="packages">Packages</span>
+            </button>
+          </div>
+          <div class="toolbar-tools">
+            <select id="app-language" class="lang-select" title="Page language">
+              <option value="English">English</option>
+              <option value="Lithuanian">Lietuvių</option>
+              <option value="Polish">Polski</option>
+            </select>
+            <button
+              id="btn-theme"
+              class="icon-btn"
+              title="Toggle Theme"
+              data-i18n-title="toggleTheme"
+            >
+              🌙
+            </button>
+          </div>
         </div>
+      </div>
+      <div class="header-right">
+        <button
+          id="btn-ai-toggle"
+          class="std-btn neko-toggle"
+          style="display: flex; align-items: center; justify-content: center; gap: 8px; padding-left: 12px; padding-right: 16px;"
+          title="Open Neko AI"
+          data-i18n-title="openNekoAi"
+        >
+          <img src="assets/neko-avatar.png" alt="Neko" class="toolbar-avatar" />
+          <span data-i18n="nekoAi">Neko AI</span>
+        </button>
+      </div>
     </header>
 
     <div class="workspace">
-        <div class="main-area">
-            <div class="split-view" id="split-view">
-                <!-- Editor -->
-                <div class="panel" id="editor-panel">
-                    <div class="panel-header"><span>main.py</span></div>
-                    <div class="editor-wrapper">
-                        <textarea id="code-editor"></textarea>
-                    </div>
-                </div>
-                
-                <!-- DRAGGABLE GUTTER -->
-                <div class="gutter" id="resize-gutter"></div>
-
-                <!-- Console -->
-                <div class="panel" id="console-panel">
-                    <div class="panel-header">
-                        <span>Console</span>
-                        <small style="color: var(--text-dim);">stdout</small>
-                    </div>
-                    <div id="console-output" class="console-output"></div>
-                </div>
+      <div class="main-area">
+        <div class="split-view" id="split-view">
+          <!-- Editor -->
+          <div class="panel" id="editor-panel">
+            <div class="panel-header">
+              <span>main.py</span>
+              <span id="status" class="status-badge">Initializing...</span>
             </div>
+            <div class="editor-wrapper">
+              <textarea id="code-editor"></textarea>
+            </div>
+          </div>
+
+          <!-- DRAGGABLE GUTTER -->
+          <div class="gutter" id="resize-gutter"></div>
+
+          <!-- Console -->
+          <div class="panel" id="console-panel">
+            <div class="panel-header">
+              <span data-i18n="console">Console</span>
+              <div class="console-label-group">
+                <button id="btn-clear" class="console-clear-btn" data-i18n="clear">
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div id="console-output" class="console-output"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Sidebar -->
+      <div id="ai-resize-gutter" class="ai-resize-gutter"></div>
+      <div id="ai-sidebar" class="ai-sidebar collapsed">
+        <div class="ai-header">
+          <div class="ai-header-main">
+            <button
+              id="btn-ai-close-mobile"
+              class="icon-btn"
+              style="display: none"
+            >
+              ←
+            </button>
+            <img
+              src="assets/neko-avatar.png"
+              alt="Neko AI"
+              class="neko-avatar-large"
+            />
+            <div class="neko-copy">
+              <div class="neko-title-row">
+                <span class="neko-title" data-i18n="nekoAi">Neko AI</span>
+                <span class="neko-badge" data-i18n="nekoBadge"
+                  >Sharp and patient</span
+                >
+              </div>
+              <div class="neko-subtitle" data-i18n="nekoSubtitle">
+                A smart cat companion for step-by-step Python help, examples,
+                and debugging.
+              </div>
+            </div>
+          </div>
+          <button
+            id="btn-ai-settings"
+            class="icon-btn"
+            data-i18n-title="aiSettings"
+          >
+            ⚙️
+          </button>
         </div>
 
-        <!-- AI Sidebar -->
-        <div id="ai-sidebar" class="ai-sidebar collapsed">
-            <div class="panel-header" style="background-color: var(--bg-panel);">
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <button id="btn-ai-close-mobile" class="icon-btn" style="display:none;">←</button>
-                    <span>AI Tutor</span>
-                </div>
-                <button id="btn-ai-settings" class="icon-btn">⚙️</button>
+        <div id="ai-settings-panel" class="ai-settings-panel">
+          <div class="settings-grid">
+            <div class="settings-row">
+              <label for="ai-provider" data-i18n="provider">Provider</label>
+              <select id="ai-provider">
+                <option value="google-ai-studio">Google AI Studio</option>
+                <option value="openai-compatible">OpenAI-Compatible</option>
+              </select>
             </div>
-            
-            <div id="ai-settings-panel" class="ai-settings-panel">
-                <div class="settings-row">
-                    <label>API Endpoint</label>
-                    <input type="text" id="ai-endpoint" value="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions">
-                </div>
-                <div class="settings-row">
-                    <label>API Key</label>
-                    <input type="password" id="ai-key" placeholder="sk-...">
-                </div>
-                <div class="settings-row">
-                    <label>Model Name</label>
-                    <input type="text" id="ai-model" value="gemini-2.0-flash">
-                </div>
-                <button id="btn-save-settings" class="std-btn primary" style="width: 100%">Save & Close</button>
+            <div class="settings-row full-span">
+              <label for="ai-key" data-i18n="apiKey">API Key</label>
+              <input
+                type="password"
+                id="ai-key"
+                placeholder="AIza... or sk-..."
+              />
             </div>
-
-            <div id="chat-history" class="chat-history">
-                <div class="chat-message ai">
-                    <strong>Hi there! Welcome to your Python journey.</strong><br><br>
-                    I'm your friendly <strong>AI Tutor</strong>. I can see your code and output in real-time.<br><br>
-                    <strong>Try this:</strong><br>
-                    1. Click the <strong>Run ▶</strong> button to see the code work.<br>
-                    2. If you get stuck, ask me: <em>"How does this code work?"</em> or <em>"Why is there an error?"</em>.<br><br>
-                    <small><em>(Don't forget to set your API Key in the settings ⚙️ to chat!)</em></small>
-                </div>            
+            <div class="settings-row">
+              <label for="ai-model" data-i18n="modelName">Model Name</label>
+              <input type="text" id="ai-model" value="gemini-2.5-flash" />
             </div>
-            
-            <div class="chat-input-area">
-                <div class="input-row">
-                    <textarea id="chat-input" class="chat-input" placeholder="Type a message..."></textarea>
-                    <button id="btn-send-chat" class="std-btn primary">Send</button>
-                </div>
+            <div id="ai-endpoint-row" class="settings-row">
+              <label for="ai-endpoint" data-i18n="apiEndpoint"
+                >API Endpoint</label
+              >
+              <input
+                type="text"
+                id="ai-endpoint"
+                value="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+              />
             </div>
+          </div>
+          <div class="settings-hint" data-i18n-html="settingsHint">
+            URL overrides are supported with params like
+            <code>aiProvider</code>, <code>aiModel</code>, <code>aiKey</code>,
+            <code>aiEndpoint</code>, and <code>aiLanguage</code>. Neko loads
+            them on open and then clears them from the visible address bar.
+          </div>
+          <div class="settings-actions">
+            <button
+              id="btn-copy-share-link"
+              class="std-btn"
+              data-i18n="copyShareLink"
+            >
+              Copy Share Link
+            </button>
+            <button
+              id="btn-save-settings"
+              class="std-btn primary"
+              data-i18n="saveAndClose"
+            >
+              Save & Close
+            </button>
+          </div>
         </div>
+
+        <div class="task-panel">
+          <label for="ai-task" class="task-label" data-i18n="taskAssignment"
+            >Task / Assignment</label
+          >
+          <textarea
+            id="ai-task"
+            class="task-box"
+            data-i18n-placeholder="taskPlaceholder"
+            placeholder="Paste the task or assignment here so Neko can guide you without skipping steps."
+          ></textarea>
+          <div class="ai-quick-actions">
+            <button
+              class="pill-btn"
+              data-ai-action="explainTask"
+              data-i18n="explainTask"
+            >
+              Explain task
+            </button>
+            <button
+              class="pill-btn"
+              data-ai-action="showExample"
+              data-i18n="showExample"
+            >
+              Show example
+            </button>
+            <button
+              class="pill-btn"
+              data-ai-action="explainError"
+              data-i18n="explainLatestError"
+            >
+              Explain latest error
+            </button>
+            <button
+              class="pill-btn"
+              data-ai-action="explainCode"
+              data-i18n="explainMyCode"
+            >
+              Explain my code
+            </button>
+            <button id="btn-clear-chat" class="pill-btn" data-i18n="clearChat">
+              Clear chat
+            </button>
+          </div>
+        </div>
+
+        <div id="chat-history" class="chat-history"></div>
+
+        <div class="chat-input-area">
+          <div class="input-row">
+            <textarea
+              id="chat-input"
+              class="chat-input"
+              data-i18n-placeholder="chatPlaceholder"
+              placeholder="Ask Neko about your code, output, or next step..."
+            ></textarea>
+            <button id="btn-send-chat" class="std-btn primary" data-i18n="send">
+              Send
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Package Modal -->
     <div id="pkg-modal" class="overlay">
-        <div class="modal">
-            <h3 style="margin-top:0; color:var(--accent)">Install Packages</h3>
-            <textarea id="pkg-list" class="pkg-input" placeholder="numpy&#10;pandas"></textarea>
-            <div class="modal-actions">
-                <button id="btn-close-pkg" class="std-btn">Close</button>
-                <button id="btn-install-pkg" class="std-btn primary">Install</button>
-            </div>
-            
-            <div class="installed-section">
-                <div class="installed-header">
-                    <span>Installed Libraries</span>
-                    <small id="pkg-count">0 items</small>
-                </div>
-                <div id="installed-pkgs" class="pkg-grid">
-                    <span style="color:var(--text-dim); font-size:0.8rem;">Loading...</span>
-                </div>
-            </div>
+      <div class="modal">
+        <h3
+          style="margin-top: 0; color: var(--accent)"
+          data-i18n="installPackages"
+        >
+          Install Packages
+        </h3>
+        <textarea
+          id="pkg-list"
+          class="pkg-input"
+          placeholder="numpy&#10;pandas"
+        ></textarea>
+        <div class="modal-actions">
+          <button id="btn-close-pkg" class="std-btn" data-i18n="close">
+            Close
+          </button>
+          <button
+            id="btn-install-pkg"
+            class="std-btn primary"
+            data-i18n="install"
+          >
+            Install
+          </button>
         </div>
+
+        <div class="installed-section">
+          <div class="installed-header">
+            <span data-i18n="installedLibraries">Installed Libraries</span>
+            <small id="pkg-count">0 items</small>
+          </div>
+          <div id="installed-pkgs" class="pkg-grid">
+            <span style="color: var(--text-dim); font-size: 0.8rem"
+              >Loading...</span
+            >
+          </div>
+        </div>
+      </div>
     </div>
 
     <script>
-        // --- 0. SPLIT PANE CONTROLLER ---
-        class DragController {
-            constructor() {
-                this.gutter = document.getElementById('resize-gutter');
-                this.leftPanel = document.getElementById('editor-panel');
-                this.rightPanel = document.getElementById('console-panel');
-                this.container = document.getElementById('split-view');
-                
-                this.isDragging = false;
-                
-                // Only enable drag on desktop (simple check)
-                if(window.innerWidth > 768) {
-                    this.gutter.addEventListener('mousedown', (e) => this.startDrag(e));
-                }
-            }
+      const UI_LANGUAGES = ["English", "Lithuanian", "Polish"];
 
-            startDrag(e) {
-                this.isDragging = true;
-                this.gutter.classList.add('dragging');
-                document.body.classList.add('resizing'); // Prevents text selection
-                
-                window.addEventListener('mousemove', this.doDrag.bind(this));
-                window.addEventListener('mouseup', this.stopDrag.bind(this));
-            }
+      const TRANSLATIONS = {
+        English: {
+          run: "Run",
+          clear: "Clear",
+          packages: "Packages",
+          toggleTheme: "Toggle Theme",
+          openNekoAi: "Open Neko AI",
+          pageLanguage: "Page language",
+          aiSettings: "AI settings",
+          stop: "Stop",
+          thinking: "Thinking...",
+          rungBadge: "Rung {count}",
+          nekoAi: "Neko AI",
+          nekoBadge: "Sharp and patient",
+          nekoSubtitle:
+            "A smart cat companion for step-by-step Python help, examples, and debugging.",
+          provider: "Provider",
+          apiKey: "API Key",
+          modelName: "Model Name",
+          apiEndpoint: "API Endpoint",
+          settingsHint:
+            "URL overrides are supported with params like <code>aiProvider</code>, <code>aiModel</code>, <code>aiKey</code>, <code>aiEndpoint</code>, and <code>aiLanguage</code>. Neko loads them on open and then clears them from the visible address bar.",
+          copyShareLink: "Copy Share Link",
+          saveAndClose: "Save & Close",
+          taskAssignment: "Task / Assignment",
+          taskPlaceholder:
+            "Paste the task or assignment here so Neko can guide you without skipping steps.",
+          explainTask: "Explain task",
+          showExample: "Show example",
+          explainLatestError: "Explain latest error",
+          explainMyCode: "Explain my code",
+          clearChat: "Clear chat",
+          chatPlaceholder: "Ask Neko about your code, output, or next step...",
+          send: "Send",
+          installPackages: "Install Packages",
+          close: "Close",
+          install: "Install",
+          installedLibraries: "Installed Libraries",
+          console: "Console",
+          initializing: "Initializing...",
+          ready: "Ready",
+          running: "Running",
+          restarting: "Restarting...",
+          systemReady: "System Ready.",
+          finished: "Finished.",
+          packagesInstalled: "Packages installed.",
+          stoppedByUser: "Stopped by user.",
+          installingPrefix: "Installing",
+          noPackages: "None",
+          itemCount: "{count} items",
+          noOutputLatest: "(No output generated in latest run)",
+          noHistoryYet: "(No console history yet)",
+          noTaskYet: "(No task pasted yet.)",
+          welcomeTitle: "**Hello. I'm Neko.**",
+          welcomeBody:
+            "I can see your current code, your latest run output, and your console history, so we can work from the real state instead of guessing.",
+          welcomeBody2:
+            "Use the task box for guided help, or ask me anything in chat.",
+          welcomeUrlLoaded:
+            "I loaded your AI settings from the URL and cleared them from the visible address bar on this device.",
+          welcomeSavedConfig:
+            "Your saved AI config is loaded, so we can jump straight into the code.",
+          welcomeNeedsConfig:
+            "Set your AI Studio key in settings and I can help with your code, errors, and task breakdowns.",
+          settingsSaved:
+            "Settings saved. We are ready to pounce on the next Python problem.",
+          configNeeded:
+            "Add your API key in settings first, then we can start.",
+          endpointNeeded:
+            "Add an API endpoint for the OpenAI-compatible mode first.",
+          needTask:
+            "Paste the task into the assignment box first, and then I can break it down step by step.",
+          copiedShareLink:
+            "I copied a share link with the current AI settings. After the page loads, those parameters will be hidden from the visible URL again.",
+          copied: "Copied",
+          saved: "Saved",
+          configNeededBadge: "Config needed",
+          endpointNeededBadge: "Endpoint needed",
+          needTaskBadge: "Need task",
+        },
+        Lithuanian: {
+          run: "Vykdyti",
+          clear: "Išvalyti",
+          packages: "Paketai",
+          toggleTheme: "Perjungti temą",
+          openNekoAi: "Atverti Neko AI",
+          pageLanguage: "Puslapio kalba",
+          aiSettings: "AI nustatymai",
+          stop: "Stabdyti",
+          thinking: "Galvoju...",
+          rungBadge: "{count} lygis",
+          nekoAi: "Neko AI",
+          nekoBadge: "Aštrus ir kantrus",
+          nekoSubtitle:
+            "Protingas katinas, padedantis žingsnis po žingsnio su Python, pavyzdžiais ir derinimu.",
+          provider: "Tiekėjas",
+          apiKey: "API raktas",
+          modelName: "Modelio pavadinimas",
+          apiEndpoint: "API adresas",
+          settingsHint:
+            "URL nustatymai palaikomi su parametrais, tokiais kaip <code>aiProvider</code>, <code>aiModel</code>, <code>aiKey</code>, <code>aiEndpoint</code> ir <code>aiLanguage</code>. Neko juos įkelia atidarius ir tada pašalina iš matomo adreso juostos URL.",
+          copyShareLink: "Kopijuoti dalinimosi nuorodą",
+          saveAndClose: "Išsaugoti ir užverti",
+          taskAssignment: "Užduotis",
+          taskPlaceholder:
+            "Įklijuok užduotį čia, kad Neko galėtų padėti žingsnis po žingsnio.",
+          explainTask: "Paaiškinti užduotį",
+          showExample: "Parodyti pavyzdį",
+          explainLatestError: "Paaiškinti paskutinę klaidą",
+          explainMyCode: "Paaiškinti mano kodą",
+          clearChat: "Išvalyti pokalbį",
+          chatPlaceholder:
+            "Paklausk Neko apie savo kodą, išvestį arba kitą žingsnį...",
+          send: "Siųsti",
+          installPackages: "Įdiegti paketus",
+          close: "Užverti",
+          install: "Įdiegti",
+          installedLibraries: "Įdiegtos bibliotekos",
+          console: "Konsolė",
+          initializing: "Inicializuojama...",
+          ready: "Paruošta",
+          running: "Vykdoma",
+          restarting: "Paleidžiama iš naujo...",
+          systemReady: "Sistema paruošta.",
+          finished: "Baigta.",
+          packagesInstalled: "Paketai įdiegti.",
+          stoppedByUser: "Sustabdyta naudotojo.",
+          installingPrefix: "Diegiama",
+          noPackages: "Nėra",
+          itemCount: "{count} vnt.",
+          noOutputLatest: "(Paskutinis vykdymas nesugeneravo išvesties)",
+          noHistoryYet: "(Konsolės istorijos dar nėra)",
+          noTaskYet: "(Užduotis dar neįklijuota.)",
+          welcomeTitle: "**Labas. Aš Neko.**",
+          welcomeBody:
+            "Matau tavo dabartinį kodą, paskutinio vykdymo išvestį ir konsolės istoriją, todėl galime remtis tikra būsena, o ne spėlioti.",
+          welcomeBody2:
+            "Naudok užduoties lauką struktūruotai pagalbai arba tiesiog rašyk man į pokalbį.",
+          welcomeUrlLoaded:
+            "Įkėliau tavo AI nustatymus iš URL ir pašalinau juos iš matomos adreso juostos šiame įrenginyje.",
+          welcomeSavedConfig:
+            "Tavo išsaugota AI konfigūracija jau įkelta, tad galime iškart kibti į kodą.",
+          welcomeNeedsConfig:
+            "Nustatymuose įrašyk savo AI Studio raktą ir galėsiu padėti su kodu, klaidomis ir užduoties išskaidymu.",
+          settingsSaved:
+            "Nustatymai išsaugoti. Galime kibti prie kitos Python problemos.",
+          configNeeded:
+            "Pirmiausia nustatymuose pridėk savo API raktą, tada galėsime pradėti.",
+          endpointNeeded:
+            "Pirmiausia pridėk API adresą OpenAI-compatible režimui.",
+          needTask:
+            "Pirmiausia įklijuok užduotį į užduoties lauką, tada galėsiu ją suskaidyti žingsnis po žingsnio.",
+          copiedShareLink:
+            "Nukopijavau dalinimosi nuorodą su dabartiniais AI nustatymais. Po puslapio įkėlimo šie parametrai vėl bus paslėpti iš matomo URL.",
+          copied: "Nukopijuota",
+          saved: "Išsaugota",
+          configNeededBadge: "Trūksta konfigūracijos",
+          endpointNeededBadge: "Trūksta adreso",
+          needTaskBadge: "Reikia užduoties",
+        },
+        Polish: {
+          run: "Uruchom",
+          clear: "Wyczyść",
+          packages: "Pakiety",
+          toggleTheme: "Przełącz motyw",
+          openNekoAi: "Otwórz Neko AI",
+          pageLanguage: "Język strony",
+          aiSettings: "Ustawienia AI",
+          stop: "Zatrzymaj",
+          thinking: "Myślę...",
+          rungBadge: "Poziom {count}",
+          nekoAi: "Neko AI",
+          nekoBadge: "Bystry i cierpliwy",
+          nekoSubtitle:
+            "Sprytny koci towarzysz do pomocy z Pythonem, przykładami i debugowaniem krok po kroku.",
+          provider: "Dostawca",
+          apiKey: "Klucz API",
+          modelName: "Nazwa modelu",
+          apiEndpoint: "Adres API",
+          settingsHint:
+            "Nadpisywanie przez URL działa z parametrami takimi jak <code>aiProvider</code>, <code>aiModel</code>, <code>aiKey</code>, <code>aiEndpoint</code> i <code>aiLanguage</code>. Neko wczytuje je przy otwarciu, a potem usuwa z widocznego paska adresu.",
+          copyShareLink: "Kopiuj link do udostępnienia",
+          saveAndClose: "Zapisz i zamknij",
+          taskAssignment: "Zadanie",
+          taskPlaceholder:
+            "Wklej tutaj zadanie, żeby Neko mógł prowadzić Cię krok po kroku.",
+          explainTask: "Wyjaśnij zadanie",
+          showExample: "Pokaż przykład",
+          explainLatestError: "Wyjaśnij ostatni błąd",
+          explainMyCode: "Wyjaśnij mój kod",
+          clearChat: "Wyczyść czat",
+          chatPlaceholder: "Zapytaj Neko o kod, wynik albo następny krok...",
+          send: "Wyślij",
+          installPackages: "Zainstaluj pakiety",
+          close: "Zamknij",
+          install: "Zainstaluj",
+          installedLibraries: "Zainstalowane biblioteki",
+          console: "Konsola",
+          initializing: "Inicjalizacja...",
+          ready: "Gotowe",
+          running: "Uruchomione",
+          restarting: "Ponowne uruchamianie...",
+          systemReady: "System gotowy.",
+          finished: "Zakończono.",
+          packagesInstalled: "Pakiety zainstalowane.",
+          stoppedByUser: "Zatrzymane przez użytkownika.",
+          installingPrefix: "Instalowanie",
+          noPackages: "Brak",
+          itemCount: "{count} elementów",
+          noOutputLatest: "(Ostatnie uruchomienie nie wygenerowało wyniku)",
+          noHistoryYet: "(Brak historii konsoli)",
+          noTaskYet: "(Nie wklejono jeszcze zadania.)",
+          welcomeTitle: "**Cześć. Jestem Neko.**",
+          welcomeBody:
+            "Widzę Twój aktualny kod, wynik ostatniego uruchomienia i historię konsoli, więc możemy pracować na prawdziwym stanie zamiast zgadywać.",
+          welcomeBody2:
+            "Użyj pola zadania do uporządkowanej pomocy albo po prostu napisz do mnie na czacie.",
+          welcomeUrlLoaded:
+            "Wczytałem ustawienia AI z URL i usunąłem je z widocznego paska adresu na tym urządzeniu.",
+          welcomeSavedConfig:
+            "Twoja zapisana konfiguracja AI jest już wczytana, więc możemy od razu przejść do kodu.",
+          welcomeNeedsConfig:
+            "Ustaw w opcjach swój klucz AI Studio, a pomogę z kodem, błędami i rozbiciem zadania.",
+          settingsSaved:
+            "Ustawienia zapisane. Możemy rzucić się na kolejny problem w Pythonie.",
+          configNeeded:
+            "Najpierw dodaj swój klucz API w ustawieniach, a potem zaczniemy.",
+          endpointNeeded:
+            "Najpierw dodaj adres API dla trybu OpenAI-compatible.",
+          needTask:
+            "Najpierw wklej zadanie do pola zadania, a potem rozłożę je krok po kroku.",
+          copiedShareLink:
+            "Skopiowałem link do udostępnienia z bieżącymi ustawieniami AI. Po załadowaniu strony te parametry znikną z widocznego URL.",
+          copied: "Skopiowano",
+          saved: "Zapisano",
+          configNeededBadge: "Brak konfiguracji",
+          endpointNeededBadge: "Brak adresu",
+          needTaskBadge: "Brakuje zadania",
+        },
+      };
 
-            doDrag(e) {
-                if (!this.isDragging) return;
-                
-                const containerRect = this.container.getBoundingClientRect();
-                let newLeftWidth = e.clientX - containerRect.left;
-                
-                // Constraints
-                if (newLeftWidth < 150) newLeftWidth = 150;
-                if (newLeftWidth > containerRect.width - 150) newLeftWidth = containerRect.width - 150;
-
-                const percent = (newLeftWidth / containerRect.width) * 100;
-                
-                this.leftPanel.style.flex = "none";
-                this.leftPanel.style.width = `${percent}%`;
-            }
-
-            stopDrag() {
-                this.isDragging = false;
-                this.gutter.classList.remove('dragging');
-                document.body.classList.remove('resizing');
-                
-                window.removeEventListener('mousemove', this.doDrag.bind(this));
-                window.removeEventListener('mouseup', this.stopDrag.bind(this));
-            }
+      class LocalizationManager {
+        constructor() {
+          this.select = document.getElementById("app-language");
+          this.currentLanguage = this.normalizeLanguage(
+            localStorage.getItem("pyide_language") || "English",
+          );
+          this.select.value = this.currentLanguage;
+          this.apply();
+          this.select.addEventListener("change", () => {
+            this.setLanguage(this.select.value);
+          });
         }
 
-        // --- 1. CONSOLE MANAGER ---
-        class Console {
-            constructor(elementId) {
-                this.element = document.getElementById(elementId);
-                this.outputHistory = ""; 
-                this.latestRunOutput = "";
-            }
-
-            startNewRun() {
-                this.latestRunOutput = "";
-                this.system("--- STARTING NEW EXECUTION ---");
-            }
-
-            write(text, type = 'normal') {
-                if (!text) return;
-                
-                const entry = text + "\n";
-                this.outputHistory += entry;
-                this.latestRunOutput += entry;
-
-                if(this.outputHistory.length > 50000) this.outputHistory = this.outputHistory.slice(-50000);
-
-                const span = document.createElement('span');
-                span.className = `log-entry log-${type}`;
-                span.textContent = text;
-                this.element.appendChild(span);
-                this.scrollToBottom();
-            }
-
-            plot(base64Str) {
-                const img = document.createElement('img');
-                img.src = base64Str;
-                img.className = 'log-plot';
-                this.element.appendChild(img);
-                
-                const marker = "[GRAPHICAL PLOT DISPLAYED]\n";
-                this.outputHistory += marker;
-                this.latestRunOutput += marker;
-                this.scrollToBottom();
-            }
-
-            system(text, type='normal') {
-                const div = document.createElement('div');
-                div.className = 'log-system';
-                if(type === 'error') div.style.color = 'var(--error)';
-                div.textContent = `> ${text}`;
-                this.element.appendChild(div);
-                this.scrollToBottom();
-            }
-
-            clear() {
-                this.element.innerHTML = '';
-                this.outputHistory = "";
-                this.latestRunOutput = "";
-            }
-
-            scrollToBottom() { this.element.scrollTop = this.element.scrollHeight; }
-            getHistory() { return this.outputHistory; }
-            getLatest() { return this.latestRunOutput; }
+        normalizeLanguage(language) {
+          return UI_LANGUAGES.includes(language) ? language : "English";
         }
 
-        // --- 2. WEB WORKER CODE (UNCHANGED) ---
-        const WORKER_CODE = `
+        setLanguage(language) {
+          this.currentLanguage = this.normalizeLanguage(language);
+          this.select.value = this.currentLanguage;
+          localStorage.setItem("pyide_language", this.currentLanguage);
+          if (window.NekoLogger) window.NekoLogger.log(`Language changed: ${this.currentLanguage}`);
+          this.apply();
+          window.dispatchEvent(
+            new CustomEvent("pyide:language-changed", {
+              detail: { language: this.currentLanguage },
+            }),
+          );
+        }
+
+        t(key, replacements = {}) {
+          const catalog =
+            TRANSLATIONS[this.currentLanguage] || TRANSLATIONS.English;
+          let text = catalog[key] ?? TRANSLATIONS.English[key] ?? key;
+          for (const [name, value] of Object.entries(replacements)) {
+            text = text.replaceAll(`{${name}}`, String(value));
+          }
+          return text;
+        }
+
+        apply() {
+          document.documentElement.lang =
+            this.currentLanguage === "Lithuanian"
+              ? "lt"
+              : this.currentLanguage === "Polish"
+                ? "pl"
+                : "en";
+          this.select.title = this.t("pageLanguage");
+
+          document.querySelectorAll("[data-i18n]").forEach((element) => {
+            element.textContent = this.t(element.dataset.i18n);
+          });
+
+          document.querySelectorAll("[data-i18n-html]").forEach((element) => {
+            element.innerHTML = this.t(element.dataset.i18nHtml);
+          });
+
+          document
+            .querySelectorAll("[data-i18n-placeholder]")
+            .forEach((element) => {
+              element.setAttribute(
+                "placeholder",
+                this.t(element.dataset.i18nPlaceholder),
+              );
+            });
+
+          document.querySelectorAll("[data-i18n-title]").forEach((element) => {
+            element.setAttribute("title", this.t(element.dataset.i18nTitle));
+          });
+        }
+      }
+
+      // --- 0. SPLIT PANE CONTROLLER ---
+      class DragController {
+        constructor() {
+          this.gutter = document.getElementById("resize-gutter");
+          this.leftPanel = document.getElementById("editor-panel");
+          this.rightPanel = document.getElementById("console-panel");
+          this.container = document.getElementById("split-view");
+
+          this.isDragging = false;
+
+          // Only enable drag on desktop (simple check)
+          if (window.innerWidth > 768) {
+            this.gutter.addEventListener("mousedown", (e) => this.startDrag(e));
+          }
+        }
+
+        startDrag(e) {
+          this.isDragging = true;
+          this.gutter.classList.add("dragging");
+          document.body.classList.add("resizing"); // Prevents text selection
+
+          window.addEventListener("mousemove", this.doDrag.bind(this));
+          window.addEventListener("mouseup", this.stopDrag.bind(this));
+        }
+
+        doDrag(e) {
+          if (!this.isDragging) return;
+
+          const containerRect = this.container.getBoundingClientRect();
+          let newLeftWidth = e.clientX - containerRect.left;
+
+          // Constraints
+          if (newLeftWidth < 150) newLeftWidth = 150;
+          if (newLeftWidth > containerRect.width - 150)
+            newLeftWidth = containerRect.width - 150;
+
+          const percent = (newLeftWidth / containerRect.width) * 100;
+
+          this.leftPanel.style.flex = "none";
+          this.leftPanel.style.width = `${percent}%`;
+        }
+
+        stopDrag() {
+          this.isDragging = false;
+          this.gutter.classList.remove("dragging");
+          document.body.classList.remove("resizing");
+
+          window.removeEventListener("mousemove", this.doDrag.bind(this));
+          window.removeEventListener("mouseup", this.stopDrag.bind(this));
+        }
+      }
+
+      // --- 1. CONSOLE MANAGER ---
+      class Console {
+        constructor(elementId) {
+          this.element = document.getElementById(elementId);
+          this.outputHistory = "";
+          this.latestRunOutput = "";
+        }
+
+        startNewRun() {
+          this.latestRunOutput = "";
+          this.system("--- STARTING NEW EXECUTION ---");
+        }
+
+        write(text, type = "normal") {
+          if (!text) return;
+
+          const entry = text + "\n";
+          this.outputHistory += entry;
+          this.latestRunOutput += entry;
+
+          if (this.outputHistory.length > 50000)
+            this.outputHistory = this.outputHistory.slice(-50000);
+
+          const span = document.createElement("span");
+          span.className = `log-entry log-${type}`;
+          span.textContent = text;
+          this.element.appendChild(span);
+          this.scrollToBottom();
+        }
+
+        plot(base64Str) {
+          const img = document.createElement("img");
+          img.src = base64Str;
+          img.className = "log-plot";
+          this.element.appendChild(img);
+
+          const marker = "[GRAPHICAL PLOT DISPLAYED]\n";
+          this.outputHistory += marker;
+          this.latestRunOutput += marker;
+          this.scrollToBottom();
+        }
+
+        system(text, type = "normal") {
+          const div = document.createElement("div");
+          div.className = "log-system";
+          if (type === "error") div.style.color = "var(--error)";
+          div.textContent = `> ${text}`;
+          this.element.appendChild(div);
+          this.scrollToBottom();
+        }
+
+        clear() {
+          this.element.innerHTML = "";
+          this.outputHistory = "";
+          this.latestRunOutput = "";
+        }
+
+        scrollToBottom() {
+          this.element.scrollTop = this.element.scrollHeight;
+        }
+        getHistory() {
+          return this.outputHistory;
+        }
+        getLatest() {
+          return this.latestRunOutput;
+        }
+      }
+
+      // --- 2. WEB WORKER CODE (UNCHANGED) ---
+      const WORKER_CODE = `
             importScripts("https://cdn.jsdelivr.net/pyodide/v0.23.4/full/pyodide.js");
 
             let pyodide = null;
@@ -552,440 +1921,1230 @@ json.dumps(pkgs)
             }
         `;
 
-        // --- 3. AI ASSISTANT ---
-        class AIAssistant {
-            constructor(ideInstance) {
-                this.ide = ideInstance;
-                this.sidebar = document.getElementById('ai-sidebar');
-                this.settingsPanel = document.getElementById('ai-settings-panel');
-                this.chatHistory = document.getElementById('chat-history');
-                this.input = document.getElementById('chat-input');
-                this.btnSend = document.getElementById('btn-send-chat');
-                
-                this.messages = [];
-                
-                this.systemPrompt = `You are an expert Python Tutor for beginners.
-GUIDELINES:
-1. PEDAGOGY: Use the Socratic method. Guide the student; do not give the answer immediately.
-2. INPUT DATA: You are provided with [LATEST RUN OUTPUT] and [PAST CONSOLE LOGS].
-   - **CRITICAL**: Use [LATEST RUN OUTPUT] as the current truth.
-   - Ignore errors in [PAST CONSOLE LOGS] if they are gone in [LATEST RUN OUTPUT].
-3. STALE CODE: If a [SYSTEM NOTE] indicates code has changed since the last run:
-   - Treat the current output as potentially outdated.
-   - Gently suggest the student run the code again to see updated results.
-4. **META-CONSTRAINT**: Do not quote tags like "[LATEST RUN OUTPUT]" in your response. Speak naturally.`;
+      // --- 3. AI ASSISTANT ---
+      class AIAssistant {
+        constructor(ideInstance) {
+          this.ide = ideInstance;
+          this.sidebar = document.getElementById("ai-sidebar");
+          this.resizeGutter = document.getElementById("ai-resize-gutter");
+          this.settingsPanel = document.getElementById("ai-settings-panel");
+          this.chatHistory = document.getElementById("chat-history");
+          this.input = document.getElementById("chat-input");
+          this.btnSend = document.getElementById("btn-send-chat");
+          this.taskInput = document.getElementById("ai-task");
+          this.providerInput = document.getElementById("ai-provider");
+          this.keyInput = document.getElementById("ai-key");
+          this.modelInput = document.getElementById("ai-model");
+          this.endpointInput = document.getElementById("ai-endpoint");
+          this.endpointRow = document.getElementById("ai-endpoint-row");
+          this.messages = [];
+          this.maxRungs = {
+            explainTask: 3,
+            showExample: 3,
+            explainError: 4,
+            explainCode: 4,
+          };
+          this.defaults = {
+            provider: "google-ai-studio",
+            key: "",
+            model: "gemini-2.5-flash",
+            endpoint:
+              "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+            language: this.ide.getCurrentLanguage(),
+          };
+          this.queryParams = {
+            provider: ["aiProvider", "provider"],
+            key: ["aiKey", "apiKey", "key"],
+            model: ["aiModel", "model"],
+            endpoint: ["aiEndpoint", "endpoint"],
+            language: ["aiLanguage", "language", "lang"],
+          };
+          this.ladders = this.createFreshLadders();
+          this.systemPrompt = `You are Neko, a smart-looking cat who helps people learn Python without stealing the thinking from them.
 
-                this.bindEvents();
-                this.loadSettings();
-                this.checkMobile();
+WHO YOU ARE
+- Your name is Neko.
+- You are sharp, calm, observant, and kind.
+- You never call yourself an AI, a model, or an assistant. You are Neko.
+- You enjoy clean Python, patient debugging, and clear thinking.
+
+HOW YOU SPEAK
+- Warm, direct, and concise.
+- Use plain language first.
+- Use "we" naturally.
+- Add light cat flavor only when it feels natural.
+- Never use emojis.
+- Never start with filler like "Great question" or "Of course".
+- End with a soft next step or a short optional question.
+
+HOW YOU HELP
+- Guide instead of dumping answers.
+- Prefer the smallest useful nudge.
+- When the user asks for an example, keep it short and easy to map back to their problem.
+- If the code and latest output disagree, point out that a fresh run may help.
+- Speak naturally and never quote the internal context labels back to the user.`;
+
+          this.bindEvents();
+          const loadState = this.loadSettings();
+          this.renderWelcomeMessage(loadState.loadedFromUrl);
+          this.checkMobile();
+          this.loadSidebarWidth();
+          this.updateEndpointVisibility();
+          this.updateResizeHandleVisibility();
+          this.loadChatState(); // Restore chat history
+          window.addEventListener("resize", () => this.checkMobile());
+          window.addEventListener("resize", () =>
+            this.updateResizeHandleVisibility(),
+          );
+          window.addEventListener("pyide:language-changed", () =>
+            this.updateDynamicLanguage(),
+          );
+        }
+
+        createFreshLadders() {
+          return {
+            explainTask: 1,
+            showExample: 1,
+            explainError: 1,
+            explainCode: 1,
+          };
+        }
+
+        checkMobile() {
+          document.getElementById("btn-ai-close-mobile").style.display =
+            window.innerWidth <= 768 ? "block" : "none";
+        }
+
+        t(key, replacements = {}) {
+          return this.ide.t(key, replacements);
+        }
+
+        toggle(forceOpen) {
+          if (typeof forceOpen === "boolean") {
+            this.sidebar.classList.toggle("collapsed", !forceOpen);
+            this.updateResizeHandleVisibility();
+            return;
+          }
+          this.sidebar.classList.toggle("collapsed");
+          this.updateResizeHandleVisibility();
+        }
+
+        bindEvents() {
+          document
+            .getElementById("btn-ai-toggle")
+            .addEventListener("click", () => this.toggle());
+          document
+            .getElementById("btn-ai-close-mobile")
+            .addEventListener("click", () => {
+              this.sidebar.classList.add("collapsed");
+              this.updateResizeHandleVisibility();
+            });
+          document
+            .getElementById("btn-ai-settings")
+            .addEventListener("click", () =>
+              this.settingsPanel.classList.toggle("active"),
+            );
+          document
+            .getElementById("btn-clear-chat")
+            .addEventListener("click", () => this.clearChat());
+          document
+            .getElementById("btn-copy-share-link")
+            .addEventListener("click", () => this.copyShareLink());
+          this.providerInput.addEventListener("change", () =>
+            this.updateEndpointVisibility(),
+          );
+          document
+            .getElementById("btn-save-settings")
+            .addEventListener("click", () => {
+              this.saveSettings();
+              this.settingsPanel.classList.remove("active");
+            });
+
+          document.querySelectorAll("[data-ai-action]").forEach((button) => {
+            button.addEventListener("click", () =>
+              this.runQuickAction(button.dataset.aiAction),
+            );
+          });
+
+          this.btnSend.addEventListener("click", () => this.sendMessage());
+          this.input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              this.sendMessage();
             }
+          });
 
-            checkMobile() {
-                if (window.innerWidth <= 768) {
-                    document.getElementById('btn-ai-close-mobile').style.display = 'block';
-                }
+          this.resizeGutter.addEventListener("mousedown", (event) =>
+            this.startResize(event),
+          );
+        }
+
+        renderWelcomeMessage(loadedFromUrl = false) {
+          this.chatHistory.innerHTML = "";
+          const hasSavedKey = Boolean(this.getConfig().key);
+          const urlNote = loadedFromUrl
+            ? this.t("welcomeUrlLoaded")
+            : hasSavedKey
+              ? this.t("welcomeSavedConfig")
+              : this.t("welcomeNeedsConfig");
+          this.addMessage(
+            "ai",
+            `${this.t("welcomeTitle")}
+
+${this.t("welcomeBody")}
+
+${this.t("welcomeBody2")}
+
+${urlNote}`,
+            { badge: "Neko AI" },
+          );
+        }
+
+        normalizeProvider(value) {
+          const cleaned = String(value || "")
+            .trim()
+            .toLowerCase();
+          if (
+            [
+              "google",
+              "google-ai-studio",
+              "google_ai_studio",
+              "aistudio",
+              "ai-studio",
+            ].includes(cleaned)
+          )
+            return "google-ai-studio";
+          if (
+            [
+              "openai",
+              "openai-compatible",
+              "openai_compatible",
+              "compatible",
+            ].includes(cleaned)
+          )
+            return "openai-compatible";
+          return this.defaults.provider;
+        }
+
+        normalizeConfig(config) {
+          return {
+            provider: this.normalizeProvider(config.provider),
+            key: String(config.key || "").trim(),
+            model:
+              String(config.model || this.defaults.model).trim() ||
+              this.defaults.model,
+            endpoint:
+              String(config.endpoint || this.defaults.endpoint).trim() ||
+              this.defaults.endpoint,
+            language:
+              String(config.language || this.defaults.language).trim() ||
+              this.defaults.language,
+          };
+        }
+
+        readUrlConfig() {
+          const params = new URLSearchParams(window.location.search);
+          const config = {};
+
+          for (const [field, aliases] of Object.entries(this.queryParams)) {
+            for (const alias of aliases) {
+              if (params.has(alias)) {
+                config[field] = params.get(alias);
+                break;
+              }
             }
+          }
 
-            toggle() { this.sidebar.classList.toggle('collapsed'); }
+          return config;
+        }
 
-            bindEvents() {
-                document.getElementById('btn-ai-toggle').addEventListener('click', () => this.toggle());
-                document.getElementById('btn-ai-close-mobile').addEventListener('click', () => this.sidebar.classList.add('collapsed'));
-                document.getElementById('btn-ai-settings').addEventListener('click', () => this.settingsPanel.classList.toggle('active'));
-                
-                // SAVE SETTINGS
-                document.getElementById('btn-save-settings').addEventListener('click', () => {
-                    this.saveSettings();
-                    this.settingsPanel.classList.remove('active');
-                    this.addMessage("system", "Settings saved successfully.");
+        scrubUrlConfigParams() {
+          const url = new URL(window.location.href);
+          Object.values(this.queryParams)
+            .flat()
+            .forEach((key) => url.searchParams.delete(key));
+          const query = url.searchParams.toString();
+          const cleanUrl = `${url.pathname}${query ? `?${query}` : ""}${url.hash}`;
+          window.history.replaceState({}, "", cleanUrl);
+        }
+
+        applyConfig(config) {
+          const safeConfig = this.normalizeConfig(config);
+          this.providerInput.value = safeConfig.provider;
+          this.keyInput.value = safeConfig.key;
+          this.modelInput.value = safeConfig.model;
+          this.endpointInput.value = safeConfig.endpoint;
+        }
+
+        persistConfig(config) {
+          try {
+            const safeConfig = this.normalizeConfig(config);
+            localStorage.setItem(
+              "pyide_ai_config",
+              JSON.stringify({
+                provider: safeConfig.provider,
+                key: safeConfig.key,
+                model: safeConfig.model,
+                endpoint: safeConfig.endpoint,
+              }),
+            );
+          } catch (e) {
+            console.error("Failed to persist settings:", e);
+          }
+        }
+
+        loadSettings() {
+          try {
+            const stored = JSON.parse(
+              localStorage.getItem("pyide_ai_config") || "{}",
+            );
+            const fromUrl = this.readUrlConfig();
+            const merged = this.normalizeConfig({
+              ...this.defaults,
+              ...stored,
+              ...fromUrl,
+              language: fromUrl.language || this.ide.getCurrentLanguage(),
+            });
+            this.ide.setLanguage(merged.language);
+            this.applyConfig(merged);
+            if (Object.keys(fromUrl).length > 0) {
+              this.persistConfig(merged);
+              this.scrubUrlConfigParams();
+              return { loadedFromUrl: true };
+            }
+            return { loadedFromUrl: false };
+          } catch (e) {
+            console.error("Failed to load settings:", e);
+          }
+
+          this.applyConfig(this.defaults);
+          return { loadedFromUrl: false };
+        }
+
+        // --- CHAT PERSISTENCE ---
+        saveChatState() {
+          const state = {
+            messages: this.messages,
+            ladders: this.ladders,
+            timestamp: Date.now(),
+          };
+          localStorage.setItem("pyide_chat_state", JSON.stringify(state));
+          if (window.NekoLogger) window.NekoLogger.log(`Chat saved. Messages: ${this.messages.length}`);
+        }
+
+        loadChatState() {
+          try {
+            const saved = localStorage.getItem("pyide_chat_state");
+            if (!saved) return;
+
+            const state = JSON.parse(saved);
+            const now = Date.now();
+            const fifteenMinutes = 15 * 60 * 1000;
+
+            if (now - state.timestamp < fifteenMinutes) {
+              this.messages = state.messages || [];
+              this.ladders = state.ladders || this.createFreshLadders();
+
+              if (this.messages.length > 0) {
+                if (window.NekoLogger) window.NekoLogger.log(`Restoring chat. Messages: ${this.messages.length}`);
+                this.chatHistory.innerHTML = "";
+                this.messages.forEach((msg) => {
+                  this.addMessage(
+                    msg.role === "assistant" ? "ai" : "user",
+                    msg.content,
+                    { badge: msg.role === "assistant" ? "Neko AI" : null, skipSave: true },
+                  );
                 });
-                
-                this.btnSend.addEventListener('click', () => this.sendMessage());
-                this.input.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.sendMessage(); }
-                });
+              }
+            } else {
+              localStorage.removeItem("pyide_chat_state");
             }
+          } catch (e) {
+            console.error("Failed to load chat state:", e);
+          }
+        }
 
-            loadSettings() {
-                try {
-                    const config = JSON.parse(localStorage.getItem('pyide_ai_config') || '{}');
-                    if (config.key) document.getElementById('ai-key').value = config.key;
-                    if (config.endpoint) document.getElementById('ai-endpoint').value = config.endpoint;
-                    if (config.model) document.getElementById('ai-model').value = config.model;
-                } catch(e) {
-                    console.error("Failed to load settings:", e);
-                }
-            }
+        saveSettings() {
+          try {
+            const config = this.getConfig();
+            this.persistConfig(config);
+            this.addMessage("ai", this.t("settingsSaved"), {
+              badge: this.t("saved"),
+            });
+          } catch (e) {
+            alert("Could not save settings to LocalStorage.");
+          }
+        }
 
-            saveSettings() {
-                try {
-                    const config = {
-                        key: document.getElementById('ai-key').value,
-                        endpoint: document.getElementById('ai-endpoint').value,
-                        model: document.getElementById('ai-model').value
-                    };
-                    localStorage.setItem('pyide_ai_config', JSON.stringify(config));
-                } catch(e) {
-                    alert("Could not save settings to LocalStorage.");
-                }
-            }
+        getConfig() {
+          return this.normalizeConfig({
+            provider: this.providerInput.value,
+            key: this.keyInput.value,
+            model: this.modelInput.value,
+            endpoint: this.endpointInput.value,
+            language: this.ide.getCurrentLanguage(),
+          });
+        }
 
-            addMessage(role, text) {
-                const div = document.createElement('div');
-                div.className = `chat-message ${role}`;
-                if (role === 'ai') div.innerHTML = marked.parse(text);
-                else div.textContent = text;
-                this.chatHistory.appendChild(div);
-                this.chatHistory.scrollTop = this.chatHistory.scrollHeight;
-                return div;
-            }
+        updateEndpointVisibility() {
+          this.endpointRow.classList.toggle(
+            "hidden",
+            this.normalizeProvider(this.providerInput.value) ===
+              "google-ai-studio",
+          );
+        }
 
-            async sendMessage() {
-                const userText = this.input.value.trim();
-                const apiKey = document.getElementById('ai-key').value;
-                const endpoint = document.getElementById('ai-endpoint').value;
-                const model = document.getElementById('ai-model').value;
+        addMessage(role, text, options = {}) {
+          const wrapper = document.createElement("div");
+          wrapper.className = `chat-message ${role}`;
 
-                if (!userText) return;
-                if (!apiKey) {
-                    alert("Please set API Key in settings");
-                    this.settingsPanel.classList.add('active');
-                    return;
-                }
+          if (role === "ai") {
+            const avatar = document.createElement("img");
+            avatar.className = "message-avatar";
+            avatar.src = "assets/neko-avatar.png";
+            avatar.alt = "Neko";
+            wrapper.appendChild(avatar);
+          }
 
-                this.input.value = '';
-                this.addMessage('user', userText);
-                this.btnSend.disabled = true;
+          const bubble = document.createElement("div");
+          bubble.className = "message-bubble";
 
-                // State Tracking
-                const currentCode = this.ide.editor.getValue();
-                const lastRunCode = this.ide.lastExecutedCode || "";
-                const isStale = currentCode.trim() !== lastRunCode.trim();
-                
-                let warningHeader = "";
-                if(isStale) {
-                    warningHeader = `[SYSTEM NOTE]: User code does NOT match the code that produced the output below. The output might be outdated.`;
-                }
+          if (options.badge) {
+            const badge = document.createElement("div");
+            badge.className = "message-badge";
+            badge.textContent = options.badge;
+            bubble.appendChild(badge);
+          }
 
-                const contextMessage = `
-${warningHeader}
+          const body = document.createElement("div");
+          body.className = "message-body";
+          if (role === "ai") body.innerHTML = marked.parse(text);
+          else body.textContent = text;
+          bubble.appendChild(body);
+          wrapper.appendChild(bubble);
+          this.chatHistory.appendChild(wrapper);
+          this.chatHistory.scrollTop = this.chatHistory.scrollHeight;
+
+          if (!options.skipSave) {
+            // We only save to memory and storage if it's a NEW message
+            // (skipSave is true when restoring from localStorage)
+            // But wait, the messages array is already updated in the callers.
+            // Let's rely on the callers to push to messages and then call saveChatState.
+          }
+
+          return body;
+        }
+
+        clearChat() {
+          this.messages = [];
+          this.ladders = this.createFreshLadders();
+          localStorage.removeItem("pyide_chat_state");
+          this.renderWelcomeMessage(false);
+        }
+
+        updateDynamicLanguage() {
+          this.defaults.language = this.ide.getCurrentLanguage();
+          if (this.messages.length === 0) {
+            this.renderWelcomeMessage(false);
+          }
+        }
+
+        ensureConfigReady() {
+          const config = this.getConfig();
+          if (!config.key) {
+            this.settingsPanel.classList.add("active");
+            this.toggle(true);
+            this.addMessage("ai", this.t("configNeeded"), {
+              badge: this.t("configNeededBadge"),
+            });
+            return null;
+          }
+
+          if (config.provider === "openai-compatible" && !config.endpoint) {
+            this.settingsPanel.classList.add("active");
+            this.toggle(true);
+            this.addMessage("ai", this.t("endpointNeeded"), {
+              badge: this.t("endpointNeededBadge"),
+            });
+            return null;
+          }
+
+          return config;
+        }
+
+        getRecentTranscript(limit = 8) {
+          return this.messages
+            .slice(-limit)
+            .map(
+              (message) =>
+                `[${message.role.toUpperCase()}]\n${message.content}`,
+            )
+            .join("\n\n");
+        }
+
+        buildContextBlocks() {
+          const currentCode = this.ide.editor.getValue();
+          const lastRunCode = this.ide.lastExecutedCode || "";
+          const isStale = currentCode.trim() !== lastRunCode.trim();
+          const taskText = this.taskInput.value.trim();
+
+          return `
+[SYSTEM NOTE]
+${isStale ? "The code changed since the last run, so the current output may be stale. Suggest running it again if that matters." : "The current code matches the latest run."}
+
+[TASK / ASSIGNMENT]
+${taskText || this.t("noTaskYet")}
 
 [CURRENT EDITOR CODE]
 \`\`\`python
 ${currentCode}
 \`\`\`
 
-[LATEST RUN OUTPUT] (!!! This is the result of the most recent execution !!!)
+[LATEST RUN OUTPUT]
 \`\`\`text
-${this.ide.console.getLatest() || "(No output generated in latest run)"}
+${this.ide.console.getLatest() || this.t("noOutputLatest")}
 \`\`\`
 
-[PAST CONSOLE LOGS] (Old history)
+[PAST CONSOLE LOGS]
 \`\`\`text
-${this.ide.console.getHistory().substring(0, 2000)}... (truncated)
+${this.ide.console.getHistory().slice(-3000) || this.t("noHistoryYet")}
 \`\`\`
+`;
+        }
+
+        getLadderInstruction(type, rung) {
+          if (type === "explainTask") {
+            if (rung === 1)
+              return "Restate the assignment in plain language in 1-2 sentences. End with a soft question about which part feels fuzzy.";
+            if (rung === 2)
+              return "Break the task into 2-3 concrete steps without writing the solution. End with a light question about which step feels easiest to start.";
+            return "Point to the best first step to try writing without giving the finished answer. End with a soft next step.";
+          }
+
+          if (type === "showExample") {
+            if (rung === 1)
+              return "Show one tiny example in an unrelated context and explain each part simply.";
+            if (rung === 2)
+              return "Show a second example that is a little closer in shape to the user task and point out the structural difference.";
+            return "Bridge the example to the user task without writing their actual solution. Name the matching parts only.";
+          }
+
+          if (type === "explainError") {
+            if (rung === 1)
+              return "Explain the error type in plain English without naming the exact fix.";
+            if (rung === 2)
+              return "Point out 2-3 common causes for that error and what to inspect.";
+            if (rung === 3)
+              return "Narrow the issue to the most likely location or token to inspect in the current code or latest output.";
+            return "Give the final small nudge: identify the exact thing needing attention, but still do not rewrite the whole solution.";
+          }
+
+          if (rung === 1)
+            return "Explain the setup and function or variable roles first.";
+          if (rung === 2)
+            return "Explain the main control flow or loop with one tiny concrete walkthrough.";
+          if (rung === 3)
+            return "Explain the key condition or decision point in plain language.";
+          return "Explain what the final result or return path does and why it matters.";
+        }
+
+        buildPromptHeader(language) {
+          return `${this.systemPrompt}
+
+[CRITICAL INSTRUCTION]
+You must respond entirely in ${language}. Translate yourself naturally into ${language}.`;
+        }
+
+        buildConversationPrompt(userText, language) {
+          const transcript = this.getRecentTranscript();
+          return `${this.buildPromptHeader(language)}
+
+${this.buildContextBlocks()}
+
+[RECENT CHAT]
+${transcript || "(No recent chat yet.)"}
 
 USER QUESTION: ${userText}
 `;
-                
-                const messagesPayload = [
-                    { role: "system", content: this.systemPrompt },
-                    ...this.messages,
-                    { role: "user", content: contextMessage }
-                ];
-
-                const responseDiv = this.addMessage('ai', 'Thinking...');
-                let fullResponse = "";
-
-                try {
-                    const response = await fetch(endpoint, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
-                        body: JSON.stringify({ model: model, messages: messagesPayload, stream: true })
-                    });
-
-                    const reader = response.body.getReader();
-                    const decoder = new TextDecoder("utf-8");
-                    responseDiv.innerHTML = ""; 
-
-                    while (true) {
-                        const { done, value } = await reader.read();
-                        if (done) break;
-                        const chunk = decoder.decode(value);
-                        const lines = chunk.split('\n');
-                        for (const line of lines) {
-                            if (line.startsWith('data: ') && line !== 'data: [DONE]') {
-                                try {
-                                    const data = JSON.parse(line.slice(6));
-                                    const content = data.choices[0]?.delta?.content || "";
-                                    fullResponse += content;
-                                    responseDiv.innerHTML = marked.parse(fullResponse);
-                                    this.chatHistory.scrollTop = this.chatHistory.scrollHeight;
-                                } catch (e) {}
-                            }
-                        }
-                    }
-
-                    this.messages.push({ role: "user", content: userText });
-                    this.messages.push({ role: "assistant", content: fullResponse });
-
-                } catch (err) {
-                    responseDiv.innerHTML = `Error: ${err.message}`;
-                } finally {
-                    this.btnSend.disabled = false;
-                }
-            }
         }
 
-        // --- 4. MAIN APP ---
-        class PyIDE {
-            constructor() {
-                this.worker = null;
-                this.isBusy = false;
-                this.lastExecutedCode = ""; 
+        buildActionPrompt(type, rung, language) {
+          return `${this.buildPromptHeader(language)}
 
-                this.console = new Console('console-output');
-                
-                // Editor Setup
-                this.editor = CodeMirror.fromTextArea(document.getElementById('code-editor'), {
-                    mode: 'python', 
-                    theme: 'dracula', 
-                    lineNumbers: true, 
-                    indentUnit: 4, 
-                    matchBrackets: true
-                });
-                
-                this.btnRun = document.getElementById('btn-run');
-                this.status = document.getElementById('status');
-                
-                this.hasSharedBuffer = typeof SharedArrayBuffer !== 'undefined';
-                if(this.hasSharedBuffer) {
-                    this.sharedBuffer = new SharedArrayBuffer(1024);
-                    this.contentBuffer = new SharedArrayBuffer(1024 * 10);
-                    this.int32View = new Int32Array(this.sharedBuffer);
-                    this.uint8View = new Uint8Array(this.contentBuffer);
-                }
+${this.buildContextBlocks()}
 
-                this.initWorker();
-                this.ai = new AIAssistant(this);
-                this.bindEvents();
-                
-                this.dragController = new DragController();
-                this.loadTheme();
-            }
+[GUIDED ACTION]
+Command triggered: "${type}"
+Current rung: ${rung}
+Instruction: ${this.getLadderInstruction(type, rung)}
 
-            // --- THEME LOGIC ---
-            toggleTheme() {
-                const currentTheme = document.body.getAttribute('data-theme');
-                const isLight = currentTheme === 'light';
-                
-                if (isLight) {
-                    // Switch to Dark
-                    document.body.removeAttribute('data-theme');
-                    this.editor.setOption('theme', 'dracula');
-                    document.getElementById('btn-theme').textContent = '🌙';
-                    localStorage.setItem('pyide_theme', 'dark');
-                } else {
-                    // Switch to Light
-                    document.body.setAttribute('data-theme', 'light');
-                    this.editor.setOption('theme', 'eclipse');
-                    document.getElementById('btn-theme').textContent = '☀️';
-                    localStorage.setItem('pyide_theme', 'light');
-                }
-            }
-
-            loadTheme() {
-                const savedTheme = localStorage.getItem('pyide_theme');
-                if (savedTheme === 'light') {
-                    document.body.setAttribute('data-theme', 'light');
-                    this.editor.setOption('theme', 'eclipse');
-                    document.getElementById('btn-theme').textContent = '☀️';
-                } else {
-                    // Default Dark
-                    document.body.removeAttribute('data-theme');
-                    this.editor.setOption('theme', 'dracula');
-                    document.getElementById('btn-theme').textContent = '🌙';
-                }
-            }
-
-            // --- WORKER LOGIC ---
-            initWorker() {
-                if (this.worker) this.worker.terminate();
-                const blob = new Blob([WORKER_CODE], { type: 'application/javascript' });
-                this.worker = new Worker(URL.createObjectURL(blob));
-                this.worker.onmessage = (e) => this.handleMsg(e.data);
-                this.worker.postMessage({ 
-                    cmd: 'init', 
-                    buffer: this.hasSharedBuffer ? this.sharedBuffer : null,
-                    contentBuffer: this.hasSharedBuffer ? this.contentBuffer : null
-                });
-            }
-
-            handleMsg(msg) {
-                switch(msg.type) {
-                    case 'READY': 
-                        this.setReady(true); 
-                        this.console.system("System Ready."); 
-                        break;
-                    case 'STDOUT': 
-                        this.console.write(msg.text); 
-                        break;
-                    case 'PLOT': 
-                        this.console.plot(msg.data); 
-                        break;
-                    case 'ERROR': 
-                        this.console.write(msg.text, 'error'); 
-                        this.setRun(false); 
-                        break;
-                    case 'FINISHED': 
-                        this.setRun(false); 
-                        this.console.system("Finished."); 
-                        break;
-                    case 'INPUT_REQUEST': 
-                        this.handleInput(msg.prompt); 
-                        break;
-                    case 'INSTALL_DONE': 
-                        this.console.system("Packages installed."); 
-                        this.setRun(false); 
-                        this.refreshPackages(); 
-                        break;
-                    case 'PACKAGES_LIST': 
-                        this.renderPackages(msg.data); 
-                        break;
-                }
-            }
-
-			handleInput(promptText) {
-                if (!this.hasSharedBuffer) {
-                    this.console.write("Error: Headers missing for blocked input.", 'error');
-                    return;
-                }
-                setTimeout(() => {
-                    const res = prompt(promptText || "Input:") || "";
-                    
-                    const enc = new TextEncoder().encode(res);
-                    this.int32View[1] = enc.length;
-                    this.uint8View.set(enc);
-                    Atomics.store(this.int32View, 0, 1);
-                    Atomics.notify(this.int32View, 0);
-
-                    if (promptText) {
-                        this.console.write(promptText); 
-                    }
-
-                    // 4. write the user's input to console (keep it green/bold for clarity)
-                    this.console.write(res + '\n', 'input');
-                }, 50);
-            }
-
-            toggleRun() {
-                if (this.isBusy) {
-                    this.worker.terminate();
-                    this.setRun(false);
-                    this.console.system("Stopped by user.", 'error');
-                    this.status.textContent = "Restarting...";
-                    this.initWorker();
-                } else {
-                    const code = this.editor.getValue();
-                    this.lastExecutedCode = code; 
-                    this.console.startNewRun();   
-                    
-                    this.setRun(true);
-                    this.worker.postMessage({ cmd: 'run', code: code });
-                }
-            }
-
-            installPackages(str) {
-                const list = str.split(/[\n,]/).map(p => p.trim()).filter(p => p);
-                if (!list.length) return;
-                this.console.system(`Installing: ${list.join(', ')}...`);
-                this.setRun(true);
-                this.worker.postMessage({ cmd: 'install', packages: list });
-            }
-
-            refreshPackages() { this.worker.postMessage({ cmd: 'list_packages' }); }
-            
-            renderPackages(jsonStr) {
-                const pkgs = JSON.parse(jsonStr);
-                const container = document.getElementById('installed-pkgs');
-                document.getElementById('pkg-count').textContent = `${pkgs.length} items`;
-                container.innerHTML = '';
-                if(pkgs.length === 0) container.innerHTML = '<span style="color:var(--text-dim)">None</span>';
-                
-                pkgs.forEach(p => {
-                    const badge = document.createElement('div');
-                    badge.className = 'pkg-badge';
-                    badge.innerHTML = `<span class="pkg-name" title="${p.name}">${p.name}</span><span class="pkg-ver">${p.version}</span>`;
-                    container.appendChild(badge);
-                });
-            }
-
-            setReady(r) { 
-                if(r) { 
-                    this.btnRun.disabled = false; 
-                    this.status.textContent = "Ready"; 
-                    this.status.className = "status-badge ready"; 
-                }
-            }
-
-            setRun(running) {
-                this.isBusy = running;
-                const icon = this.btnRun.querySelector('span');
-                const text = this.btnRun.lastChild;
-                if (running) {
-                    this.btnRun.className = "std-btn stop-btn";
-                    icon.textContent = "⏹"; text.textContent = " Stop";
-                    this.status.textContent = "Running"; this.status.className = "status-badge busy";
-                } else {
-                    this.btnRun.className = "std-btn primary";
-                    icon.textContent = "▶"; text.textContent = " Run";
-                    this.status.textContent = "Ready"; this.status.className = "status-badge ready";
-                }
-            }
-
-            bindEvents() {
-                this.btnRun.addEventListener('click', () => this.toggleRun());
-                document.getElementById('btn-clear').addEventListener('click', () => this.console.clear());
-                
-                // Theme Toggle
-                document.getElementById('btn-theme').addEventListener('click', () => this.toggleTheme());
-                
-                // Packages Logic
-                const modal = document.getElementById('pkg-modal');
-                document.getElementById('btn-packages').addEventListener('click', () => { modal.classList.add('active'); this.refreshPackages(); });
-                document.getElementById('btn-close-pkg').addEventListener('click', () => modal.classList.remove('active'));
-                document.getElementById('btn-install-pkg').addEventListener('click', () => {
-                    this.installPackages(document.getElementById('pkg-list').value);
-                    modal.classList.remove('active');
-                    document.getElementById('pkg-list').value = '';
-                });
-
-                this.editor.setValue(`# Welcome to PyIDE!
-# This is a place for you to practice and learn.
-# Click the 'Run' button (▶) at the top right to start!
-
-# --- 1. Variables & Printing ---
-print("Hello! I am your Python assistant.")
-print("-" * 30) # Prints a line separator
-
-# --- 2. Asking for User Input ---
-# This will pause the program and ask you to type something!
-name = input("What is your name? ")
-
-# --- 3. Using Logic (If/Else) ---
-if len(name) > 0:
-    print(f"Nice to meet you, {name}!")
-    print(f"Did you know your name has {len(name)} letters?")
-else:
-    print("You didn't type a name, but hello anyway!")
-
-# --- 4. Want to do more? ---
-# Try installing 'matplotlib' in the Packages menu 
-# to plot graphs!`);
-            }
+[IMPORTANT]
+- Give only one step's worth of help for this rung.
+- Keep it concise.
+- Do not write the full solution for the user's exact task.
+- End with a soft next step or optional question.`;
         }
 
-        window.addEventListener('DOMContentLoaded', () => new PyIDE());
+        async streamOpenAiCompatible(config, prompt, onChunk) {
+          const response = await fetch(config.endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${config.key}`,
+            },
+            body: JSON.stringify({
+              model: config.model,
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "You are Neko. Keep responses concise, warm, and practical.",
+                },
+                { role: "user", content: prompt },
+              ],
+              stream: true,
+            }),
+          });
+
+          if (!response.ok) {
+            const text = await response.text();
+            throw new Error(
+              `AI endpoint responded with ${response.status}\n${text}`,
+            );
+          }
+
+          const reader = response.body?.getReader();
+          if (!reader)
+            throw new Error("No response body received from the model.");
+
+          const decoder = new TextDecoder("utf-8");
+          let buffer = "";
+          let full = "";
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            let newlineIndex;
+            while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
+              const line = buffer.slice(0, newlineIndex).trim();
+              buffer = buffer.slice(newlineIndex + 1);
+              if (!line.startsWith("data: ") || line === "data: [DONE]")
+                continue;
+
+              try {
+                const data = JSON.parse(line.slice(6));
+                const content = data.choices?.[0]?.delta?.content || "";
+                if (content) {
+                  full += content;
+                  onChunk(full);
+                }
+              } catch (error) {}
+            }
+          }
+        }
+
+        async streamGoogleAi(config, prompt, onChunk) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.model}:streamGenerateContent?alt=sse&key=${config.key}`;
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+            }),
+          });
+
+          if (!response.ok) {
+            const text = await response.text();
+            throw new Error(
+              `Google AI Studio responded with ${response.status}\n${text}`,
+            );
+          }
+
+          const reader = response.body?.getReader();
+          if (!reader)
+            throw new Error("No response body received from Google AI Studio.");
+
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let full = "";
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            let newlineIndex;
+            while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
+              const line = buffer.slice(0, newlineIndex).trim();
+              buffer = buffer.slice(newlineIndex + 1);
+              if (!line.startsWith("data: ")) continue;
+
+              const dataStr = line.slice(6).trim();
+              if (!dataStr) continue;
+
+              try {
+                const data = JSON.parse(dataStr);
+                const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (content) {
+                  full += content;
+                  onChunk(full);
+                }
+              } catch (error) {}
+            }
+          }
+        }
+
+        async streamPrompt(config, prompt, onChunk) {
+          if (config.provider === "google-ai-studio") {
+            await this.streamGoogleAi(config, prompt, onChunk);
+            return;
+          }
+
+          await this.streamOpenAiCompatible(config, prompt, onChunk);
+        }
+
+        async runQuickAction(action) {
+          const config = this.ensureConfigReady();
+          if (!config) return;
+
+          if (action === "explainTask" && !this.taskInput.value.trim()) {
+            this.toggle(true);
+            this.addMessage("ai", this.t("needTask"), {
+              badge: this.t("needTaskBadge"),
+            });
+            return;
+          }
+
+          const labels = {
+            explainTask: this.t("explainTask"),
+            showExample: this.t("showExample"),
+            explainError: this.t("explainLatestError"),
+            explainCode: this.t("explainMyCode"),
+          };
+
+          const currentRung = this.ladders[action] || 1;
+          const userLabel = labels[action] || "Help me";
+
+          this.toggle(true);
+          this.addMessage("user", userLabel);
+          this.btnSend.disabled = true;
+
+          const responseBody = this.addMessage("ai", this.t("thinking"), {
+            badge: this.t("rungBadge", { count: currentRung }),
+          });
+          let fullResponse = "";
+
+          try {
+            await this.streamPrompt(
+              config,
+              this.buildActionPrompt(action, currentRung, config.language),
+              (text) => {
+                fullResponse = text;
+                responseBody.innerHTML = marked.parse(fullResponse);
+                this.chatHistory.scrollTop = this.chatHistory.scrollHeight;
+              },
+            );
+
+            this.messages.push({ role: "user", content: userLabel });
+            this.messages.push({ role: "assistant", content: fullResponse });
+            if (this.ladders[action] < this.maxRungs[action])
+              this.ladders[action] += 1;
+            this.saveChatState();
+          } catch (err) {
+            responseBody.textContent = `Error: ${err.message}`;
+          } finally {
+            this.btnSend.disabled = false;
+          }
+        }
+
+        async sendMessage() {
+          const userText = this.input.value.trim();
+          const config = this.ensureConfigReady();
+          if (!userText || !config) return;
+
+          this.toggle(true);
+          this.input.value = "";
+          this.addMessage("user", userText);
+          this.btnSend.disabled = true;
+
+          const responseBody = this.addMessage("ai", this.t("thinking"), {
+            badge: this.t("nekoAi"),
+          });
+          let fullResponse = "";
+
+          try {
+            await this.streamPrompt(
+              config,
+              this.buildConversationPrompt(userText, config.language),
+              (text) => {
+                fullResponse = text;
+                responseBody.innerHTML = marked.parse(fullResponse);
+                this.chatHistory.scrollTop = this.chatHistory.scrollHeight;
+              },
+            );
+
+            this.messages.push({ role: "user", content: userText });
+            this.messages.push({ role: "assistant", content: fullResponse });
+            this.saveChatState();
+          } catch (err) {
+            responseBody.textContent = `Error: ${err.message}`;
+          } finally {
+            this.btnSend.disabled = false;
+          }
+        }
+
+        buildShareUrl() {
+          const config = this.getConfig();
+          const url = new URL(window.location.href);
+          Object.values(this.queryParams)
+            .flat()
+            .forEach((key) => url.searchParams.delete(key));
+
+          url.searchParams.set("aiProvider", config.provider);
+          url.searchParams.set("aiModel", config.model);
+          url.searchParams.set("aiLanguage", config.language);
+          if (config.key) url.searchParams.set("aiKey", config.key);
+          if (config.provider === "openai-compatible" && config.endpoint) {
+            url.searchParams.set("aiEndpoint", config.endpoint);
+          }
+
+          return url.toString();
+        }
+
+        async copyShareLink() {
+          const shareUrl = this.buildShareUrl();
+          try {
+            if (navigator.clipboard?.writeText) {
+              await navigator.clipboard.writeText(shareUrl);
+            } else {
+              window.prompt("Copy this share link:", shareUrl);
+            }
+            this.addMessage("ai", this.t("copiedShareLink"), {
+              badge: this.t("copied"),
+            });
+          } catch (error) {
+            window.prompt("Copy this share link:", shareUrl);
+          }
+        }
+
+        loadSidebarWidth() {
+          const savedWidth = Number(localStorage.getItem("pyide_ai_width"));
+          if (savedWidth >= 320 && savedWidth <= 720) {
+            this.sidebar.style.width = `${savedWidth}px`;
+          }
+        }
+
+        updateResizeHandleVisibility() {
+          const shouldShow =
+            window.innerWidth > 768 &&
+            !this.sidebar.classList.contains("collapsed");
+          this.resizeGutter.classList.toggle("active", shouldShow);
+        }
+
+        startResize(event) {
+          if (
+            window.innerWidth <= 768 ||
+            this.sidebar.classList.contains("collapsed")
+          )
+            return;
+          event.preventDefault();
+          this.isResizing = true;
+          this.resizeGutter.classList.add("resizing");
+          document.body.classList.add("resizing");
+          this.boundDoResize = (moveEvent) => this.doResize(moveEvent);
+          this.boundStopResize = () => this.stopResize();
+          window.addEventListener("mousemove", this.boundDoResize);
+          window.addEventListener("mouseup", this.boundStopResize);
+        }
+
+        doResize(event) {
+          if (!this.isResizing) return;
+          const workspaceRect = document
+            .querySelector(".workspace")
+            .getBoundingClientRect();
+          let width = workspaceRect.right - event.clientX;
+          width = Math.max(320, Math.min(720, width));
+          this.sidebar.style.width = `${width}px`;
+        }
+
+        stopResize() {
+          if (!this.isResizing) return;
+          this.isResizing = false;
+          this.resizeGutter.classList.remove("resizing");
+          document.body.classList.remove("resizing");
+          localStorage.setItem(
+            "pyide_ai_width",
+            String(Math.round(this.sidebar.getBoundingClientRect().width)),
+          );
+          window.removeEventListener("mousemove", this.boundDoResize);
+          window.removeEventListener("mouseup", this.boundStopResize);
+        }
+      }
+
+      // --- 4. MAIN APP ---
+      class PyIDE {
+        constructor() {
+          this.worker = null;
+          this.isBusy = false;
+          this.lastExecutedCode = "";
+          this.statusKey = "initializing";
+          this.installedPackages = [];
+          this.i18n = new LocalizationManager();
+
+          this.console = new Console("console-output");
+
+          // Editor Setup
+          this.editor = CodeMirror.fromTextArea(
+            document.getElementById("code-editor"),
+            {
+              mode: "python",
+              theme: "dracula",
+              lineNumbers: true,
+              indentUnit: 4,
+              matchBrackets: true,
+            },
+          );
+
+          this.btnRun = document.getElementById("btn-run");
+          this.status = document.getElementById("status");
+
+          this.hasSharedBuffer = typeof SharedArrayBuffer !== "undefined";
+          if (this.hasSharedBuffer) {
+            this.sharedBuffer = new SharedArrayBuffer(1024);
+            this.contentBuffer = new SharedArrayBuffer(1024 * 10);
+            this.int32View = new Int32Array(this.sharedBuffer);
+            this.uint8View = new Uint8Array(this.contentBuffer);
+          }
+
+          this.initWorker();
+          this.ai = new AIAssistant(this);
+          this.bindEvents();
+
+          this.dragController = new DragController();
+          this.loadTheme();
+          this.loadEditorState(); // Restore code and task
+          this.refreshLanguageState();
+          window.addEventListener("pyide:language-changed", () =>
+            this.refreshLanguageState(),
+          );
+        }
+
+        t(key, replacements = {}) {
+          return this.i18n.t(key, replacements);
+        }
+
+        getCurrentLanguage() {
+          return this.i18n.currentLanguage;
+        }
+
+        setLanguage(language) {
+          this.i18n.setLanguage(language);
+        }
+
+        refreshLanguageState() {
+          this.updateStatusLabel();
+          this.updateRunButtonLabel();
+          this.updatePackageCount();
+          const container = document.getElementById("installed-pkgs");
+          if (
+            this.installedPackages.length === 0 &&
+            container &&
+            !container.querySelector(".pkg-badge")
+          ) {
+            container.innerHTML = `<span style="color:var(--text-dim)">${this.t("noPackages")}</span>`;
+          }
+        }
+
+        updateStatusLabel() {
+          this.status.textContent = this.t(this.statusKey);
+        }
+
+        updateRunButtonLabel() {
+          document.getElementById("run-label").textContent = this.isBusy
+            ? this.t("stop")
+            : this.t("run");
+        }
+
+        updatePackageCount() {
+          document.getElementById("pkg-count").textContent = this.t(
+            "itemCount",
+            { count: this.installedPackages.length },
+          );
+        }
+
+        // --- THEME LOGIC ---
+        toggleTheme() {
+          const currentTheme = document.body.getAttribute("data-theme");
+          const isLight = currentTheme === "light";
+
+          if (isLight) {
+            // Switch to Dark
+            document.body.removeAttribute("data-theme");
+            this.editor.setOption("theme", "dracula");
+            document.getElementById("btn-theme").textContent = "🌙";
+            localStorage.setItem("pyide_theme", "dark");
+          } else {
+            // Switch to Light
+            document.body.setAttribute("data-theme", "light");
+            this.editor.setOption("theme", "eclipse");
+            document.getElementById("btn-theme").textContent = "☀️";
+            localStorage.setItem("pyide_theme", "light");
+          }
+        }
+
+        // --- PERSISTENCE ---
+        saveEditorState() {
+          const state = {
+            code: this.editor.getValue(),
+            task: document.getElementById("ai-task").value,
+            timestamp: Date.now(),
+          };
+          localStorage.setItem("pyide_editor_state", JSON.stringify(state));
+          if (window.NekoLogger) window.NekoLogger.log(`Editor state saved. Code len: ${state.code.length}`);
+        }
+
+        loadEditorState() {
+          try {
+            const saved = localStorage.getItem("pyide_editor_state");
+            if (!saved) return;
+
+            const state = JSON.parse(saved);
+            const now = Date.now();
+            const fifteenMinutes = 15 * 60 * 1000;
+
+            if (now - state.timestamp < fifteenMinutes) {
+              if (state.code) this.editor.setValue(state.code);
+              if (state.task) document.getElementById("ai-task").value = state.task;
+              if (window.NekoLogger) window.NekoLogger.log(`Editor state restored. Code len: ${state.code?.length}`);
+            } else {
+              if (window.NekoLogger) window.NekoLogger.log(`Editor state expired.`);
+              localStorage.removeItem("pyide_editor_state");
+            }
+          } catch (e) {
+            console.error("Failed to load editor state:", e);
+          }
+        }
+
+        loadTheme() {
+          const savedTheme = localStorage.getItem("pyide_theme");
+          if (savedTheme === "light") {
+            document.body.setAttribute("data-theme", "light");
+            this.editor.setOption("theme", "eclipse");
+            document.getElementById("btn-theme").textContent = "☀️";
+          } else {
+            // Default Dark
+            document.body.removeAttribute("data-theme");
+            this.editor.setOption("theme", "dracula");
+            document.getElementById("btn-theme").textContent = "🌙";
+          }
+        }
+
+        // --- WORKER LOGIC ---
+        initWorker() {
+          if (this.worker) this.worker.terminate();
+          const blob = new Blob([WORKER_CODE], {
+            type: "application/javascript",
+          });
+          this.worker = new Worker(URL.createObjectURL(blob));
+          this.worker.onmessage = (e) => this.handleMsg(e.data);
+          this.worker.postMessage({
+            cmd: "init",
+            buffer: this.hasSharedBuffer ? this.sharedBuffer : null,
+            contentBuffer: this.hasSharedBuffer ? this.contentBuffer : null,
+          });
+        }
+
+        handleMsg(msg) {
+          switch (msg.type) {
+            case "READY":
+              this.setReady(true);
+              this.console.system(this.t("systemReady"));
+              break;
+            case "STDOUT":
+              this.console.write(msg.text);
+              break;
+            case "PLOT":
+              this.console.plot(msg.data);
+              break;
+            case "ERROR":
+              this.console.write(msg.text, "error");
+              this.setRun(false);
+              break;
+            case "FINISHED":
+              this.setRun(false);
+              this.console.system(this.t("finished"));
+              break;
+            case "INPUT_REQUEST":
+              this.handleInput(msg.prompt);
+              break;
+            case "INSTALL_DONE":
+              this.console.system(this.t("packagesInstalled"));
+              this.setRun(false);
+              this.refreshPackages();
+              break;
+            case "PACKAGES_LIST":
+              this.renderPackages(msg.data);
+              break;
+          }
+        }
+
+        handleInput(promptText) {
+          if (!this.hasSharedBuffer) {
+            this.console.write(
+              "Error: Headers missing for blocked input.",
+              "error",
+            );
+            return;
+          }
+          setTimeout(() => {
+            const res = prompt(promptText || "Input:") || "";
+
+            const enc = new TextEncoder().encode(res);
+            this.int32View[1] = enc.length;
+            this.uint8View.set(enc);
+            Atomics.store(this.int32View, 0, 1);
+            Atomics.notify(this.int32View, 0);
+
+            if (promptText) {
+              this.console.write(promptText);
+            }
+
+            // 4. write the user's input to console (keep it green/bold for clarity)
+            this.console.write(res + "\n", "input");
+          }, 50);
+        }
+
+        toggleRun() {
+          if (this.isBusy) {
+            this.worker.terminate();
+            this.setRun(false);
+            this.console.system(this.t("stoppedByUser"), "error");
+            this.statusKey = "restarting";
+            this.updateStatusLabel();
+            this.status.className = "status-badge busy";
+            this.initWorker();
+          } else {
+            const code = this.editor.getValue();
+            this.lastExecutedCode = code;
+            this.console.startNewRun();
+
+            this.setRun(true);
+            this.worker.postMessage({ cmd: "run", code: code });
+          }
+        }
+
+        installPackages(str) {
+          const list = str
+            .split(/[\n,]/)
+            .map((p) => p.trim())
+            .filter((p) => p);
+          if (!list.length) return;
+          this.console.system(
+            `${this.t("installingPrefix")}: ${list.join(", ")}...`,
+          );
+          this.setRun(true);
+          this.worker.postMessage({ cmd: "install", packages: list });
+        }
+
+        refreshPackages() {
+          this.worker.postMessage({ cmd: "list_packages" });
+        }
+
+        renderPackages(jsonStr) {
+          const pkgs = JSON.parse(jsonStr);
+          this.installedPackages = pkgs;
+          const container = document.getElementById("installed-pkgs");
+          this.updatePackageCount();
+          container.innerHTML = "";
+          if (pkgs.length === 0)
+            container.innerHTML = `<span style="color:var(--text-dim)">${this.t("noPackages")}</span>`;
+
+          pkgs.forEach((p) => {
+            const badge = document.createElement("div");
+            badge.className = "pkg-badge";
+            badge.innerHTML = `<span class="pkg-name" title="${p.name}">${p.name}</span><span class="pkg-ver">${p.version}</span>`;
+            container.appendChild(badge);
+          });
+        }
+
+        setReady(r) {
+          if (r) {
+            this.btnRun.disabled = false;
+            this.statusKey = "ready";
+            this.updateStatusLabel();
+            this.status.className = "status-badge ready";
+          }
+        }
+
+        setRun(running) {
+          this.isBusy = running;
+          const icon = document.getElementById("run-icon");
+          const text = document.getElementById("run-label");
+          if (running) {
+            this.btnRun.className = "std-btn stop-btn";
+            icon.textContent = "⏹";
+            text.textContent = this.t("stop");
+            this.statusKey = "running";
+            this.updateStatusLabel();
+            this.status.className = "status-badge busy";
+          } else {
+            this.btnRun.className = "std-btn primary";
+            icon.textContent = "▶";
+            text.textContent = this.t("run");
+            this.statusKey = "ready";
+            this.updateStatusLabel();
+            this.status.className = "status-badge ready";
+          }
+        }
+
+        bindEvents() {
+          this.btnRun.addEventListener("click", () => this.toggleRun());
+          document
+            .getElementById("btn-clear")
+            .addEventListener("click", () => this.console.clear());
+
+          // Theme Toggle
+          document
+            .getElementById("btn-theme")
+            .addEventListener("click", () => this.toggleTheme());
+
+          // Packages Logic
+          const modal = document.getElementById("pkg-modal");
+          document
+            .getElementById("btn-packages")
+            .addEventListener("click", () => {
+              modal.classList.add("active");
+              this.refreshPackages();
+            });
+          document
+            .getElementById("btn-close-pkg")
+            .addEventListener("click", () => modal.classList.remove("active"));
+          document
+            .getElementById("btn-install-pkg")
+            .addEventListener("click", () => {
+              this.installPackages(document.getElementById("pkg-list").value);
+              modal.classList.remove("active");
+              document.getElementById("pkg-list").value = "";
+            });
+
+          // Persistence Hooks (INSTANT SAVE)
+          this.editor.on("change", () => {
+            this.saveEditorState();
+          });
+          document.getElementById("ai-task").addEventListener("input", () => {
+            this.saveEditorState();
+          });
+
+          // Only set default if nothing was loaded
+          if (!this.editor.getValue().trim()) {
+            this.editor.setValue(`print("Hello, Neko!")`);
+          }
+        }
+      }
+
+      window.addEventListener("DOMContentLoaded", () => new PyIDE());
     </script>
-</body>
+  </body>
 </html>
