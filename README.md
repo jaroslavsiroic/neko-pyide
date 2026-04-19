@@ -1,95 +1,70 @@
-# PyIDE - AI-Powered Browser Python Editor
+# Neko PyIDE - AI-Powered Python Learning Sandbox 🐾
 
-**PyIDE** is a lightweight, single-file Python Integrated Development Environment that runs entirely in your web browser. It leverages **Pyodide** (WebAssembly) to execute Python code locally without a backend server, and features a context-aware **AI Tutor** to help you learn and debug.
+**Neko PyIDE** is a lightweight, single-file Python environment that runs entirely in your browser. It features **Neko**, a smart cat companion designed to guide students and beginners through Python programming with context-aware debugging, step-by-step task explanations, and interactive chat.
+
+![Neko Avatar](assets/neko-avatar.png)
 
 ![Python](https://img.shields.io/badge/python-3.11%20(Pyodide)-yellow)
 ![Status](https://img.shields.io/badge/status-active-success)
 
-## Features
+## 🐾 Meet Neko: Your AI Tutor
 
-*   **Serverless Execution**: Runs Python 3.x entirely in the browser using WebAssembly.
-*   **Context-Aware AI Tutor**: Integrated Chat UI (compatible with OpenAI/Local LLMs) that can "see" your code and console output to provide relevant help.
-*   **Data Science Ready**: Built-in support for **Matplotlib** plotting (renders directly in the console).
-*   **Package Manager**: Install pure Python libraries (Pandas, NumPy, etc.) via `micropip` directly from the UI.
-*   **Interactive Input**: Supports Python's `input()` function via `SharedArrayBuffer` and a Service Worker integration.
-*   **Modern UI**:
-    *   Light/Dark Theme toggle (Dracula & Eclipse themes).
-    *   Resizable Split-View (Editor vs. Console).
-    *   Syntax Highlighting & Bracket Matching.
+Unlike generic AI assistants, Neko is built for education. She knows exactly what code you are writing and what's happening in your console.
 
-## How to Run
+### How Neko Helps (The Progress System)
+Neko uses a **Rung Level** system for specialized actions to ensure you learn without getting the answer handed to you immediately:
 
-To enable features like Python's `input()` function, this project uses a Service Worker to manage browser security requirements (`SharedArrayBuffer`). Service Workers **requires a web server** to function; they will not work if you simply double-click the `index.html` file.
+- **[i] Explain Task**: Breaks down your complex assignments into digestible steps.
+- **[💡] Show Example**: Provides code snippets similar to what you're trying to achieve.
+- **[⚠️] Explain Error**: Analyzes your latest console error and guides you toward a fix.
+- **[⌨️] Explain Code**: Deep-dives into your current script to explain how it works.
 
-You can use any static file server. Here are the easiest ways to get started:
+### Context-Aware Intelligence (IQ Boost)
+Neko is smart enough to know when to reset her help levels:
+- **Resets Error Help**: Whenever you **Run** your code again.
+- **Resets Code Help**: Automatically as you **type** and change your script.
+- **Resets Task Help**: When a **new task** is saved or generated.
 
+## 🚀 Key Features
 
-### Option 1: Standard Python Server
-If you prefer not to use the helper script, you can use Python's built-in module:
+*   **100% Serverless**: Runs Python 3.x entirely in the browser using WebAssembly (**Pyodide**).
+*   **Persistent Sessions**: Your code and tasks are automatically saved. If you reload within **15 minutes**, you can pick up exactly where you left off.
+*   **Rich Chat Visuals**: AI-generated code snippets are beautifully highlighted using the **Atom One Dark** theme for maximum readability.
+*   **Data Science Support**: Built-in support for **Matplotlib** plotting (renders directly in the console).
+*   **Interactive Input**: Supports Python's `input()` function via Service Worker integration.
+*   **Customizable AI**: Connect Neko to OpenAI, Azure, or local LLMs (LM Studio, Ollama) via any OpenAI-compatible endpoint.
 
-```bash
-python -m http.server 8000
-```
+## 🛠️ How to Run
 
-### Option 2: Node.js
-If you have Node.js installed:
+Because this project uses a Service Worker to enable advanced features like `SharedArrayBuffer` for `input()`, it **requires a web server** to function. 
 
+### Option 1: Node.js (Recommended)
 ```bash
 npx http-server . -p 8000
 ```
 
-### Note on "file://" Access
-If you open `index.html` directly from your file explorer (the URL starts with `file://`), the editor will load, but **interactive input and the AI tutor may fail** because browsers block Service Workers in this mode. Always serve via localhost.
-
-## Configuring the AI Tutor
-
-The AI sidebar allows you to chat with an LLM that knows the context of your current editor.
-
-1.  Click the **AI Tutor** button in the toolbar to open the sidebar.
-2.  Click the **Settings** icon in the sidebar header.
-3.  Enter your API details:
-    *   **API Endpoint**: Default is OpenAI (`https://api.openai.com/v1/chat/completions`). You can change this to a local server (e.g., LM Studio, Ollama) if it supports OpenAI-compatible endpoints.
-    *   **API Key**: Your API key (stored in browser LocalStorage only).
-    *   **Model Name**: e.g., `gpt-3.5-turbo`, `gpt-4`, or a local model name.
-4.  Click **Save & Close**.
-
-## Installing Packages
-
-PyIDE supports installing Python packages that are pure Python or have wheels built for Pyodide (including NumPy, Pandas, Scipy, Matplotlib).
-
-1.  Click the **Packages** button.
-2.  Type the package names (one per line or separated by commas).
-    *   *Example:* `numpy, pandas`
-3.  Click **Install**.
-4.  Wait for the "Packages installed" message in the console.
-
-## Plotting Example
-
-To test the plotting capabilities, run this code:
-
-```python
-import matplotlib.pyplot as plt
-import numpy as np
-
-x = np.linspace(0, 10, 100)
-y = np.sin(x)
-
-plt.figure(figsize=(5, 3))
-plt.plot(x, y, label='Sine Wave', color='purple')
-plt.title("PyIDE Plotting Demo")
-plt.legend()
-plt.grid(True)
-plt.show() # This triggers the render in the console
+### Option 2: Python
+```bash
+python -m http.server 8000
 ```
 
-## Tech Stack
+*Note: Accessing `index.html` via `file://` will cause the AI and interactive input to fail due to browser security restrictions.*
 
-*   **Core**: HTML5, CSS3, Vanilla JavaScript (ES6+).
-*   **Python Engine**: [Pyodide](https://pyodide.org/) (v0.23.4).
-*   **Editor**: [CodeMirror 5](https://codemirror.net/5/).
-*   **Isolation**: [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (enables SharedArrayBuffer without strict server config).
-*   **Markdown Rendering**: [Marked.js](https://marked.js.org/).
+## ⚙️ Configuring Neko
 
-## License
+1.  Click the **Neko AI** button in the top right.
+2.  Open the **Settings** (gear icon) in the side panel.
+3.  Enter your **API Key** and **Model Name**.
+4.  Optionally point the **Endpoint** to a local server (e.g., `http://localhost:1234/v1/chat/completions` for LM Studio).
 
-This project is open-source. Feel free to modify and distribute it for educational or personal use.
+## 🧰 Tech Stack
+
+*   **Python Engine**: [Pyodide](https://pyodide.org/)
+*   **Interface**: Vanilla HTML5/CSS3/JS, [Phosphor Icons](https://phosphoricons.com/)
+*   **Editor**: [CodeMirror 5](https://codemirror.net/5/)
+*   **Markdown**: [Marked.js](https://marked.js.org/) + [Highlight.js](https://highlightjs.org/)
+*   **Isolation**: [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker)
+
+## 📄 License
+
+This project is open-source and intended for educational use. Feel free to modify and adapt it for your own classroom or personal projects!

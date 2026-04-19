@@ -94,15 +94,19 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/atom-one-dark.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
     <script>
-      marked.setOptions({
-        highlight: function(code, lang) {
-          if (lang && hljs.getLanguage(lang)) {
-            return hljs.highlight(code, { language: lang }).value;
-          }
-          return hljs.highlightAuto(code).value;
-        },
-        breaks: true
-      });
+      const renderer = new marked.Renderer();
+      renderer.code = function(tokenOrCode, optLang) {
+        let code = tokenOrCode;
+        let lang = optLang;
+        if (typeof tokenOrCode === 'object') {
+          code = tokenOrCode.text;
+          lang = tokenOrCode.lang;
+        }
+        const language = (lang && hljs.getLanguage(lang)) ? lang : 'python';
+        const highlighted = hljs.highlight(code, { language: language }).value;
+        return `<pre><code class="hljs language-${language}">${highlighted}</code></pre>`;
+      };
+      marked.use({ renderer });
     </script>
     <!-- Phosphor Icons -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
@@ -1396,17 +1400,19 @@
       .action-badge.welcome { color: #34d399; border-color: rgba(52, 211, 153, 0.3); background: rgba(52, 211, 153, 0.1); }
       
       .message-body pre {
-        background: #1e1e1e !important;
-        padding: 12px;
-        border-radius: 8px;
+        background: #282c34;
+        padding: 14px;
+        border-radius: 10px;
         overflow-x: auto;
-        margin: 10px 0;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        margin: 12px 0;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
       }
       
       .message-body code {
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.85rem;
+        font-size: 0.88rem;
+        line-height: 1.6;
       }
       
       .message-body p code {
@@ -2427,20 +2433,23 @@ HOW YOU HELP
             this.ladders[action] = 1;
             this.updateRungLabels();
             this.saveChatState();
+            this.ide.saveEditorState();
           }
         }
 
         setBusy(isBusy) {
           this.btnSend.disabled = isBusy;
           this.input.disabled = isBusy;
-          document.querySelectorAll("[data-ai-action]").forEach(btn => {
-            // Only toggle buttons that aren't naturally disabled by rung limits
-            if (!isBusy) {
-               this.updateRungLabels(); 
-            } else {
-               btn.disabled = true;
-            }
-          });
+          
+          const aiButtons = document.querySelectorAll("[data-ai-action]");
+          if (isBusy) {
+            aiButtons.forEach(btn => btn.disabled = true);
+          } else {
+            // Re-enable all first
+            aiButtons.forEach(btn => btn.disabled = false);
+            // Then let rung limits re-disable the specific ones that reached their max
+            this.updateRungLabels();
+          }
         }
 
         createFreshLadders() {
@@ -2552,6 +2561,10 @@ HOW YOU HELP
               this.sendMessage();
             }
           });
+          
+          this.taskInput.addEventListener("input", () => {
+            this.ide.saveEditorState();
+          });
 
           this.resizeGutter.addEventListener("mousedown", (event) =>
             this.startResize(event),
@@ -2629,10 +2642,8 @@ HOW YOU HELP
           if (!config) return;
 
           this.setBusy(true);
-          this.taskInput.value = "";
-
-          this.toggle(true);
-          const responseBody = this.addMessage("ai", this.t("thinking"));
+          this.taskInput.value = this.t("thinking") + "...";
+          this.updateTaskButtons();
 
           const prompt = `You are a programming teacher. Generate a single, short, practical Python programming exercise suitable for a beginner to intermediate learner. Do NOT provide the solution code. Keep it under 5 sentences. Briefly describe the goal and challenge the user to write code that accomplishes it. Provide ONLY the task description, no greetings. Language to respond in: ${config.language}`;
 
@@ -2644,14 +2655,12 @@ HOW YOU HELP
               this.updateTaskButtons();
             });
             this.ide.saveEditorState();
-            
-            responseBody.innerHTML = marked.parse(this.t("taskGeneratedMessage") + "\n\n" + fullTaskText);
-            this.messages.push({ role: "assistant", content: this.t("taskGeneratedMessage") + "\n\n" + fullTaskText });
-            this.saveChatState();
             this.resetRung("explainTask");
             this.resetRung("showExample");
           } catch (err) {
-            responseBody.innerHTML = `Error generating task: ${err.message}`;
+            console.error("Error generating task:", err);
+            this.taskInput.value = "";
+            this.updateTaskButtons();
           } finally {
             this.setBusy(false);
           }
@@ -2813,7 +2822,6 @@ ${urlNote}`,
           return { loadedFromUrl: false };
         }
 
-        // --- CHAT PERSISTENCE ---
         saveChatState() {
           const state = {
             messages: this.messages,
@@ -2849,6 +2857,7 @@ ${urlNote}`,
                 });
               }
             } else {
+              if (window.NekoLogger) window.NekoLogger.log(`Chat state expired.`);
               localStorage.removeItem("pyide_chat_state");
             }
           } catch (e) {
