@@ -90,6 +90,22 @@
 
     <!-- Markdown Parser -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Syntax Highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+    <script>
+      marked.setOptions({
+        highlight: function(code, lang) {
+          if (lang && hljs.getLanguage(lang)) {
+            return hljs.highlight(code, { language: lang }).value;
+          }
+          return hljs.highlightAuto(code).value;
+        },
+        breaks: true
+      });
+    </script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
     <style>
       :root {
@@ -520,7 +536,9 @@
         align-items: center;
         justify-content: space-between;
         gap: 14px;
-        padding: 18px;
+        padding: 12px;
+        padding-bottom: 6px;
+        padding-top: 6px;
         border-bottom: 1px solid var(--border);
         background: rgba(255, 255, 255, 0.02);
       }
@@ -719,6 +737,7 @@
       .settings-row select,
       .task-box,
       .chat-input,
+      .task-input,
       textarea.pkg-input {
         width: 100%;
         padding: 10px 12px;
@@ -737,6 +756,7 @@
       .settings-row select:focus,
       .task-box:focus,
       .chat-input:focus,
+      .task-input:focus,
       textarea.pkg-input:focus {
         border-color: rgba(16, 163, 127, 0.55);
         box-shadow: 0 0 0 4px rgba(16, 163, 127, 0.12);
@@ -746,6 +766,56 @@
         min-height: 78px;
         resize: vertical;
         margin-bottom: 12px;
+      }
+
+      .task-display-container {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        width: 100%;
+        margin-bottom: 0px;
+      }
+
+      .task-display-text {
+        width: 100%;
+        padding: 10px 12px;
+        background: rgba(0, 0, 0, 0.15);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        border-radius: 12px;
+        font-family: inherit;
+        font-size: 0.85rem;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+      }
+
+      [data-theme="light"] .task-display-text {
+        background: rgba(0, 0, 0, 0.03);
+      }
+
+      .task-display-text.collapsed {
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .show-more-btn {
+        background: none;
+        border: none;
+        color: var(--accent);
+        font-size: 0.75rem;
+        cursor: pointer;
+        padding: 4px 6px;
+        margin-top: 4px;
+        font-weight: 700;
+        border-radius: 6px;
+        transition: background 0.2s;
+      }
+
+      .show-more-btn:hover {
+        background: rgba(16, 163, 127, 0.1);
       }
 
       .settings-hint {
@@ -766,26 +836,133 @@
 
       .ai-quick-actions {
         display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .qa-section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.72rem;
+        color: var(--text-dim);
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 4px;
+      }
+
+      .qa-section-header .toggle-minimal {
+        background: none;
+        border: none;
+        color: var(--text-dim);
+        cursor: pointer;
+        padding: 2px 4px;
+        border-radius: 4px;
+        transition: all 0.2s;
+      }
+
+      .qa-section-header .toggle-minimal:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text-main);
+      }
+
+      .qa-group {
+        display: flex;
         flex-wrap: wrap;
         gap: 8px;
       }
 
-      .pill-btn {
+      .quick-act-btn {
         background: rgba(255, 255, 255, 0.04);
         border: 1px solid var(--border);
         color: var(--text-main);
-        border-radius: 999px;
-        padding: 8px 12px;
+        border-radius: 8px;
+        padding: 6px 10px;
         font-size: 0.8rem;
         font-weight: 600;
         cursor: pointer;
         transition: all 0.2s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        white-space: nowrap;
+        min-height: 32px;
       }
 
-      .pill-btn:hover {
-        border-color: rgba(16, 163, 127, 0.28);
-        background: var(--accent-soft);
+      .quick-act-btn i {
+        font-size: 1.1rem;
       }
+
+      .quick-act-btn:hover {
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .rung-count {
+        opacity: 0.6;
+        font-size: 0.9em;
+        margin-left: -2px;
+      }
+
+      .ai-quick-actions.minimalist {
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .ai-quick-actions.minimalist .qa-group {
+        display: contents;
+      }
+      .ai-quick-actions.minimalist .qa-section-header {
+        margin-bottom: 0;
+      }
+      
+      .ai-quick-actions.minimalist .qa-section-header:first-child {
+        order: 99;
+        margin-left: auto;
+      }
+      
+      .ai-quick-actions.minimalist .quick-act-btn span {
+        display: none;
+      }
+      .ai-quick-actions.minimalist .quick-act-btn {
+        padding: 6px;
+        gap: 0;
+      }
+      
+      .ai-quick-actions.minimalist .task-box,
+      .ai-quick-actions.minimalist .task-display-container {
+        display: none !important;
+      }
+
+      .ai-quick-actions.minimalist .qa-section-header span {
+        display: none;
+      }
+
+      .ai-quick-actions.minimalist .qa-section-header.general-header {
+        display: block;
+        width: 1px;
+        height: 24px;
+        background: var(--border);
+        margin: 0 4px;
+        padding: 0;
+      }
+
+      .quick-act-btn.task { color: #60a5fa; border-color: rgba(96, 165, 250, 0.2); background: rgba(96, 165, 250, 0.05); }
+      .quick-act-btn.task:hover { background: rgba(96, 165, 250, 0.15); }
+
+      .quick-act-btn.example { color: #34d399; border-color: rgba(52, 211, 153, 0.2); background: rgba(52, 211, 153, 0.05); }
+      .quick-act-btn.example:hover { background: rgba(52, 211, 153, 0.15); }
+
+      .quick-act-btn.error { color: #fb7185; border-color: rgba(251, 113, 133, 0.2); background: rgba(251, 113, 133, 0.05); }
+      .quick-act-btn.error:hover { background: rgba(251, 113, 133, 0.15); }
+
+      .quick-act-btn.code { color: #c084fc; border-color: rgba(192, 132, 252, 0.2); background: rgba(192, 132, 252, 0.05); }
+      .quick-act-btn.code:hover { background: rgba(192, 132, 252, 0.15); }
+
+      .quick-act-btn.clear { color: #94a3b8; border-color: rgba(148, 163, 184, 0.2); background: rgba(148, 163, 184, 0.05); }
+      .quick-act-btn.clear:hover { background: rgba(148, 163, 184, 0.15); }
 
       .chat-input-area {
         padding: 16px 18px 18px;
@@ -802,11 +979,59 @@
         align-items: flex-end;
       }
 
-      .chat-input {
+      .chat-input, .task-input {
         flex: 1;
-        resize: none;
+        resize: vertical;
         min-height: 58px;
         font-size: 0.92rem;
+      }
+
+      .chat-input-area.task-mode {
+        background: rgba(255, 255, 255, 0.03);
+        border-top: 1px solid rgba(16, 163, 127, 0.2);
+        box-shadow: inset 0 20px 20px -20px rgba(16, 163, 127, 0.05);
+      }
+
+      .chat-input-area.task-mode .chat-input,
+      .chat-input-area.task-mode #btn-send-chat {
+        display: none !important;
+      }
+
+      .task-mode-actions {
+        display: none;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .chat-input-area.task-mode .task-mode-actions {
+        display: flex;
+      }
+
+      .task-input {
+        display: none;
+      }
+      
+      .chat-input-area.task-mode .task-input {
+        display: block;
+        border-color: rgba(16, 163, 127, 0.3);
+      }
+
+      .chat-input-area.task-mode .task-input:focus {
+        border-color: rgba(16, 163, 127, 0.6);
+      }
+
+      .task-mode-actions button.std-btn {
+        padding: 8px 12px;
+        border-radius: 10px;
+        height: auto;
+      }
+
+      button.task-save {
+        background-color: var(--accent);
+        color: #ffffff;
+        border-color: var(--accent);
+      }
+      button.task-save:hover {
+        background-color: var(--accent-hover);
       }
 
       .hidden {
@@ -832,6 +1057,10 @@
       }
 
       button.std-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
         background-color: rgba(255, 255, 255, 0.04);
         color: var(--text-main);
         border: 1px solid var(--border);
@@ -854,9 +1083,23 @@
         background-color: var(--accent);
         color: #ffffff;
         border-color: var(--accent);
-        padding-left: 22px;
-        padding-right: 22px;
+        padding-left: 18px;
+        padding-right: 18px;
         margin-right: 12px;
+      }
+      
+      .main-send-btn {
+        width: 44px;
+        height: 44px;
+        padding: 0 !important;
+        border-radius: 12px;
+        margin-right: 0 !important;
+        background: var(--accent);
+        box-shadow: 0 4px 12px rgba(16, 163, 127, 0.2);
+      }
+      
+      .main-send-btn i {
+        font-size: 1.2rem;
       }
 
       button.primary:hover:not(:disabled) {
@@ -870,6 +1113,28 @@
       button.stop-btn:hover {
         background-color: #ef476f;
       }
+
+      .status-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-left: 8px;
+        background-color: var(--error);
+        transition: background-color 0.3s, box-shadow 0.3s;
+        box-shadow: 0 0 5px var(--error);
+      }
+
+      .status-dot.online {
+        background-color: var(--success);
+        box-shadow: 0 0 10px var(--success);
+      }
+
+      .status-dot.offline {
+        background-color: var(--error);
+        box-shadow: 0 0 10px var(--error);
+      }
+
       button:disabled {
         opacity: 0.5;
         cursor: not-allowed;
@@ -1089,6 +1354,73 @@
           font-size: 13px;
         }
       }
+
+      /* AI Message Header & Badges */
+      .message-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+        flex-wrap: wrap;
+      }
+      
+      .messenger-name {
+        font-size: 0.75rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--accent);
+      }
+      
+      .action-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: var(--text-dim);
+      }
+      
+      .action-badge i {
+        font-size: 0.8rem;
+      }
+      
+      .action-badge.task { color: #60a5fa; border-color: rgba(96, 165, 250, 0.3); background: rgba(96, 165, 250, 0.1); }
+      .action-badge.example { color: #34d399; border-color: rgba(52, 211, 153, 0.3); background: rgba(52, 211, 153, 0.1); }
+      .action-badge.error { color: #fb7185; border-color: rgba(251, 113, 133, 0.3); background: rgba(251, 113, 133, 0.1); }
+      .action-badge.code { color: #c084fc; border-color: rgba(192, 132, 252, 0.3); background: rgba(192, 132, 252, 0.1); }
+      .action-badge.welcome { color: #34d399; border-color: rgba(52, 211, 153, 0.3); background: rgba(52, 211, 153, 0.1); }
+      
+      .message-body pre {
+        background: #1e1e1e !important;
+        padding: 12px;
+        border-radius: 8px;
+        overflow-x: auto;
+        margin: 10px 0;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      
+      .message-body code {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.85rem;
+      }
+      
+      .message-body p code {
+        background: rgba(255, 255, 255, 0.1);
+        padding: 2px 4px;
+        border-radius: 4px;
+      }
+
+      .quick-act-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        filter: grayscale(0.8);
+        pointer-events: none;
+      }
     </style>
   </head>
   <body>
@@ -1097,11 +1429,11 @@
         <div class="toolbar-wrap">
           <div class="toolbar">
             <button id="btn-run" class="std-btn primary" disabled>
-              <span id="run-icon">▶</span>
+              <span id="run-icon"><i class="ph ph-play"></i></span>
               <span id="run-label" data-i18n="run">Run</span>
             </button>
             <button id="btn-packages" class="std-btn">
-              📦 <span data-i18n="packages">Packages</span>
+              <i class="ph ph-package"></i> <span data-i18n="packages">Packages</span>
             </button>
           </div>
           <div class="toolbar-tools">
@@ -1116,7 +1448,7 @@
               title="Toggle Theme"
               data-i18n-title="toggleTheme"
             >
-              🌙
+              <i class="ph ph-moon"></i>
             </button>
           </div>
         </div>
@@ -1157,8 +1489,8 @@
             <div class="panel-header">
               <span data-i18n="console">Console</span>
               <div class="console-label-group">
-                <button id="btn-clear" class="console-clear-btn" data-i18n="clear">
-                  Clear
+                <button id="btn-clear" class="console-clear-btn">
+                  <i class="ph ph-trash"></i>&nbsp;<span data-i18n="clear">Clear</span>
                 </button>
               </div>
             </div>
@@ -1177,7 +1509,7 @@
               class="icon-btn"
               style="display: none"
             >
-              ←
+              <i class="ph ph-arrow-left"></i>
             </button>
             <img
               src="assets/neko-avatar.png"
@@ -1187,9 +1519,7 @@
             <div class="neko-copy">
               <div class="neko-title-row">
                 <span class="neko-title" data-i18n="nekoAi">Neko AI</span>
-                <span class="neko-badge" data-i18n="nekoBadge"
-                  >Sharp and patient</span
-                >
+                <span id="ai-status-dot" class="status-dot"></span>
               </div>
               <div class="neko-subtitle" data-i18n="nekoSubtitle">
                 A smart cat companion for step-by-step Python help, examples,
@@ -1202,7 +1532,7 @@
             class="icon-btn"
             data-i18n-title="aiSettings"
           >
-            ⚙️
+            <i class="ph ph-gear"></i>
           </button>
         </div>
 
@@ -1262,54 +1592,63 @@
           </div>
         </div>
 
-        <div class="task-panel">
-          <label for="ai-task" class="task-label" data-i18n="taskAssignment"
-            >Task / Assignment</label
-          >
-          <textarea
-            id="ai-task"
-            class="task-box"
-            data-i18n-placeholder="taskPlaceholder"
-            placeholder="Paste the task or assignment here so Neko can guide you without skipping steps."
-          ></textarea>
-          <div class="ai-quick-actions">
-            <button
-              class="pill-btn"
-              data-ai-action="explainTask"
-              data-i18n="explainTask"
-            >
-              Explain task
-            </button>
-            <button
-              class="pill-btn"
-              data-ai-action="showExample"
-              data-i18n="showExample"
-            >
-              Show example
-            </button>
-            <button
-              class="pill-btn"
-              data-ai-action="explainError"
-              data-i18n="explainLatestError"
-            >
-              Explain latest error
-            </button>
-            <button
-              class="pill-btn"
-              data-ai-action="explainCode"
-              data-i18n="explainMyCode"
-            >
-              Explain my code
-            </button>
-            <button id="btn-clear-chat" class="pill-btn" data-i18n="clearChat">
-              Clear chat
-            </button>
-          </div>
-        </div>
-
         <div id="chat-history" class="chat-history"></div>
 
         <div class="chat-input-area">
+          <div class="ai-quick-actions" id="ai-quick-actions">
+            <!-- Task Section -->
+            <div class="qa-section-header">
+              <span data-i18n="taskAssignment">Task / Assignment</span>
+              <button class="toggle-minimal"><i class="ph ph-caret-down"></i></button>
+            </div>
+            
+            <div class="qa-group" id="qa-group-task-empty">
+              <button class="quick-act-btn task" data-ai-action="addTask" data-i18n-title="addTask">
+                <i class="ph ph-plus"></i> <span data-i18n="addTask">Add task / assignment</span>
+              </button>
+              <button class="quick-act-btn example" data-ai-action="generateTask" data-i18n-title="generateTask">
+                <i class="ph ph-magic-wand"></i> <span data-i18n="generateTask">Generate random task</span>
+              </button>
+            </div>
+
+            <div class="qa-group hidden" id="qa-group-task-active" style="display: flex; flex-direction: column; gap: 8px;">
+              <div class="task-display-container">
+                <div id="ai-task-display" class="task-display-text collapsed"></div>
+                <button class="show-more-btn hidden" id="btn-task-show-more" data-i18n="showMore">Show more</button>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; width: 100%;">
+                <button class="quick-act-btn task" data-ai-action="explainTask" data-i18n-title="explainTask">
+                  <i class="ph ph-info"></i> <span data-i18n="explainTask">Explain task</span><span class="rung-count" data-rung-for="explainTask"></span>
+                </button>
+                <button class="quick-act-btn example" data-ai-action="showExample" data-i18n-title="showExample">
+                  <i class="ph ph-lightbulb"></i> <span data-i18n="showExample">Show example</span><span class="rung-count" data-rung-for="showExample"></span>
+                </button>
+                <button class="quick-act-btn clear" data-ai-action="editTask" data-i18n-title="editTask">
+                  <i class="ph ph-pencil"></i> <span data-i18n="editTask">Edit task</span>
+                </button>
+                <button class="quick-act-btn error" data-ai-action="removeTask" data-i18n-title="removeTask">
+                  <i class="ph ph-trash"></i> <span data-i18n="removeTask">Remove</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- General Section -->
+            <div class="qa-section-header general-header" style="margin-top: 8px;">
+              <span data-i18n="general">General</span>
+            </div>
+            <div class="qa-group">
+              <button class="quick-act-btn error" data-ai-action="explainError" data-i18n-title="explainLatestError">
+                <i class="ph ph-warning-circle"></i> <span data-i18n="explainLatestError">Explain latest error</span><span class="rung-count" data-rung-for="explainError"></span>
+              </button>
+              <button class="quick-act-btn code" data-ai-action="explainCode" data-i18n-title="explainMyCode">
+                <i class="ph ph-code"></i> <span data-i18n="explainMyCode">Explain my code</span><span class="rung-count" data-rung-for="explainCode"></span>
+              </button>
+              <button id="btn-clear-chat" class="quick-act-btn clear" data-i18n-title="clearChat">
+                <i class="ph ph-eraser"></i> <span data-i18n="clearChat">Clear chat</span>
+              </button>
+            </div>
+          </div>
+
           <div class="input-row">
             <textarea
               id="chat-input"
@@ -1317,9 +1656,26 @@
               data-i18n-placeholder="chatPlaceholder"
               placeholder="Ask Neko about your code, output, or next step..."
             ></textarea>
-            <button id="btn-send-chat" class="std-btn primary" data-i18n="send">
-              Send
+            
+            <textarea
+              id="ai-task"
+              class="task-input"
+              data-i18n-placeholder="taskPlaceholder"
+              placeholder="Paste the task or assignment here so Neko can guide you without skipping steps."
+            ></textarea>
+
+            <button id="btn-send-chat" class="std-btn primary main-send-btn" title="Send" data-i18n-title="send">
+              <i class="ph ph-paper-plane-right"></i>
             </button>
+            
+            <div class="task-mode-actions">
+              <button id="btn-cancel-task" class="std-btn">
+                <i class="ph ph-x"></i>
+              </button>
+              <button id="btn-save-task" class="std-btn task-save">
+                <i class="ph ph-check"></i> <span data-i18n="saveTask">Save</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1383,8 +1739,7 @@
           rungBadge: "Rung {count}",
           nekoAi: "Neko AI",
           nekoBadge: "Sharp and patient",
-          nekoSubtitle:
-            "A smart cat companion for step-by-step Python help, examples, and debugging.",
+          nekoSubtitle: "A smart cat companion for step-by-step Python help",
           provider: "Provider",
           apiKey: "API Key",
           modelName: "Model Name",
@@ -1394,6 +1749,13 @@
           copyShareLink: "Copy Share Link",
           saveAndClose: "Save & Close",
           taskAssignment: "Task / Assignment",
+          addTask: "Add task / assignment",
+          editTask: "Edit task",
+          removeTask: "Remove",
+          general: "General",
+          saveTask: "Save",
+          generateTask: "Generate random task",
+          generatingTask: "Generating a generic task...",
           taskPlaceholder:
             "Paste the task or assignment here so Neko can guide you without skipping steps.",
           explainTask: "Explain task",
@@ -1401,6 +1763,7 @@
           explainLatestError: "Explain latest error",
           explainMyCode: "Explain my code",
           clearChat: "Clear chat",
+          confirmClearChat: "Do you want to clear the chat history?",
           chatPlaceholder: "Ask Neko about your code, output, or next step...",
           send: "Send",
           installPackages: "Install Packages",
@@ -1448,6 +1811,9 @@
           configNeededBadge: "Config needed",
           endpointNeededBadge: "Endpoint needed",
           needTaskBadge: "Need task",
+          taskGeneratedMessage: "I've generated a new programming task for you. You can find it in the Task Assignment area above. Let me know when you're ready to start!",
+          showMore: "Show more",
+          showLess: "Show less",
         },
         Lithuanian: {
           run: "Vykdyti",
@@ -1462,8 +1828,7 @@
           rungBadge: "{count} lygis",
           nekoAi: "Neko AI",
           nekoBadge: "Aštrus ir kantrus",
-          nekoSubtitle:
-            "Protingas katinas, padedantis žingsnis po žingsnio su Python, pavyzdžiais ir derinimu.",
+          nekoSubtitle: "Protingas katinas, padedantis žingsnis po žingsnio su Python",
           provider: "Tiekėjas",
           apiKey: "API raktas",
           modelName: "Modelio pavadinimas",
@@ -1473,6 +1838,13 @@
           copyShareLink: "Kopijuoti dalinimosi nuorodą",
           saveAndClose: "Išsaugoti ir užverti",
           taskAssignment: "Užduotis",
+          addTask: "Pridėti užduotį",
+          editTask: "Redaguoti užduotį",
+          removeTask: "Pašalinti",
+          general: "Bendra",
+          saveTask: "Išsaugoti",
+          generateTask: "Generuoti atsitiktinę užduotį",
+          generatingTask: "Generuojama užduotis...",
           taskPlaceholder:
             "Įklijuok užduotį čia, kad Neko galėtų padėti žingsnis po žingsnio.",
           explainTask: "Paaiškinti užduotį",
@@ -1480,6 +1852,7 @@
           explainLatestError: "Paaiškinti paskutinę klaidą",
           explainMyCode: "Paaiškinti mano kodą",
           clearChat: "Išvalyti pokalbį",
+          confirmClearChat: "Ar tikrai norite išvalyti pokalbių istoriją?",
           chatPlaceholder:
             "Paklausk Neko apie savo kodą, išvestį arba kitą žingsnį...",
           send: "Siųsti",
@@ -1528,6 +1901,9 @@
           configNeededBadge: "Trūksta konfigūracijos",
           endpointNeededBadge: "Trūksta adreso",
           needTaskBadge: "Reikia užduoties",
+          taskGeneratedMessage: "Sukūriau naują programavimo užduotį. Ją žemiau rasi Užduočių / Assignment skiltyje. Duok žinot, kai būsi pasiruošęs!",
+          showMore: "Rodyti daugiau",
+          showLess: "Rodyti mažiau",
         },
         Polish: {
           run: "Uruchom",
@@ -1542,8 +1918,7 @@
           rungBadge: "Poziom {count}",
           nekoAi: "Neko AI",
           nekoBadge: "Bystry i cierpliwy",
-          nekoSubtitle:
-            "Sprytny koci towarzysz do pomocy z Pythonem, przykładami i debugowaniem krok po kroku.",
+          nekoSubtitle: "Sprytny koci towarzysz do pomocy z Pythonem krok po kroku",
           provider: "Dostawca",
           apiKey: "Klucz API",
           modelName: "Nazwa modelu",
@@ -1553,6 +1928,13 @@
           copyShareLink: "Kopiuj link do udostępnienia",
           saveAndClose: "Zapisz i zamknij",
           taskAssignment: "Zadanie",
+          addTask: "Dodaj zadanie",
+          editTask: "Edytuj zadanie",
+          removeTask: "Usuń",
+          general: "Ogólne",
+          saveTask: "Zapisz",
+          generateTask: "Wygeneruj losowe zadanie",
+          generatingTask: "Generowanie zadania...",
           taskPlaceholder:
             "Wklej tutaj zadanie, żeby Neko mógł prowadzić Cię krok po kroku.",
           explainTask: "Wyjaśnij zadanie",
@@ -1560,6 +1942,7 @@
           explainLatestError: "Wyjaśnij ostatni błąd",
           explainMyCode: "Wyjaśnij mój kod",
           clearChat: "Wyczyść czat",
+          confirmClearChat: "Czy na pewno chcesz wyczyścić historię czatu?",
           chatPlaceholder: "Zapytaj Neko o kod, wynik albo następny krok...",
           send: "Wyślij",
           installPackages: "Zainstaluj pakiety",
@@ -1607,6 +1990,9 @@
           configNeededBadge: "Brak konfiguracji",
           endpointNeededBadge: "Brak adresu",
           needTaskBadge: "Brakuje zadania",
+          taskGeneratedMessage: "Wygenerowałem dla Ciebie nowe zadanie programistyczne. Znajdziesz je w sekcji zadań powyżej. Daj mi znać, gdy będziesz gotowy!",
+          showMore: "Pokaż więcej",
+          showLess: "Pokaż mniej",
         },
       };
 
@@ -1937,12 +2323,29 @@ json.dumps(pkgs)
           this.modelInput = document.getElementById("ai-model");
           this.endpointInput = document.getElementById("ai-endpoint");
           this.endpointRow = document.getElementById("ai-endpoint-row");
+          this.qaContainer = document.getElementById("ai-quick-actions");
+          this.btnToggleMinimal = document.querySelector(".toggle-minimal");
+          this.qaGroupTaskEmpty = document.getElementById("qa-group-task-empty");
+          this.qaGroupTaskActive = document.getElementById("qa-group-task-active");
+          this.btnCancelTask = document.getElementById("btn-cancel-task");
+          this.btnSaveTask = document.getElementById("btn-save-task");
+          this.chatInputArea = document.querySelector(".chat-input-area");
+          this.taskDisplay = document.getElementById("ai-task-display");
+          this.btnShowMore = document.getElementById("btn-task-show-more");
+          this.statusIndicator = document.getElementById("ai-status-dot");
+          
           this.messages = [];
           this.maxRungs = {
             explainTask: 3,
             showExample: 3,
             explainError: 4,
             explainCode: 4,
+          };
+          this.actionMeta = {
+            explainTask: { icon: "ph-info", labelKey: "explainTask", class: "task" },
+            showExample: { icon: "ph-lightbulb", labelKey: "showExample", class: "example" },
+            explainError: { icon: "ph-warning-circle", labelKey: "explainLatestError", class: "error" },
+            explainCode: { icon: "ph-code", labelKey: "explainMyCode", class: "code" },
           };
           this.defaults = {
             provider: "google-ai-studio",
@@ -1960,6 +2363,7 @@ json.dumps(pkgs)
             language: ["aiLanguage", "language", "lang"],
           };
           this.ladders = this.createFreshLadders();
+          
           this.systemPrompt = `You are Neko, a smart-looking cat who helps people learn Python without stealing the thinking from them.
 
 WHO YOU ARE
@@ -1989,9 +2393,12 @@ HOW YOU HELP
           this.renderWelcomeMessage(loadState.loadedFromUrl);
           this.checkMobile();
           this.loadSidebarWidth();
+          this.loadMinimalistState();
+          this.updateTaskButtons();
           this.updateEndpointVisibility();
           this.updateResizeHandleVisibility();
           this.loadChatState(); // Restore chat history
+          this.updateRungLabels();
           window.addEventListener("resize", () => this.checkMobile());
           window.addEventListener("resize", () =>
             this.updateResizeHandleVisibility(),
@@ -1999,6 +2406,41 @@ HOW YOU HELP
           window.addEventListener("pyide:language-changed", () =>
             this.updateDynamicLanguage(),
           );
+          this.updateStatusIndicator();
+        }
+
+        updateStatusIndicator() {
+          if (!this.statusIndicator) return;
+          const config = this.getConfig();
+          const hasKey = config.key && config.key.trim().length > 0;
+          if (hasKey) {
+            this.statusIndicator.classList.add("online");
+            this.statusIndicator.classList.remove("offline");
+          } else {
+            this.statusIndicator.classList.add("offline");
+            this.statusIndicator.classList.remove("online");
+          }
+        }
+
+        resetRung(action) {
+          if (this.ladders[action]) {
+            this.ladders[action] = 1;
+            this.updateRungLabels();
+            this.saveChatState();
+          }
+        }
+
+        setBusy(isBusy) {
+          this.btnSend.disabled = isBusy;
+          this.input.disabled = isBusy;
+          document.querySelectorAll("[data-ai-action]").forEach(btn => {
+            // Only toggle buttons that aren't naturally disabled by rung limits
+            if (!isBusy) {
+               this.updateRungLabels(); 
+            } else {
+               btn.disabled = true;
+            }
+          });
         }
 
         createFreshLadders() {
@@ -2053,18 +2495,55 @@ HOW YOU HELP
           this.providerInput.addEventListener("change", () =>
             this.updateEndpointVisibility(),
           );
-          document
-            .getElementById("btn-save-settings")
-            .addEventListener("click", () => {
-              this.saveSettings();
-              this.settingsPanel.classList.remove("active");
-            });
+            document
+              .getElementById("btn-save-settings")
+              .addEventListener("click", () => {
+                this.saveSettings();
+                this.settingsPanel.classList.remove("active");
+                this.updateStatusIndicator();
+              });
 
-          document.querySelectorAll("[data-ai-action]").forEach((button) => {
-            button.addEventListener("click", () =>
-              this.runQuickAction(button.dataset.aiAction),
-            );
-          });
+            if (this.btnToggleMinimal) {
+              this.btnToggleMinimal.addEventListener("click", () => this.toggleMinimalist());
+            }
+
+            if (this.btnCancelTask) {
+              this.btnCancelTask.addEventListener("click", () => this.stopTaskMode());
+            }
+
+            if (this.btnSaveTask) {
+              this.btnSaveTask.addEventListener("click", () => this.saveTask());
+            }
+
+            if (this.btnShowMore) {
+              this.btnShowMore.addEventListener("click", () => {
+                const isCollapsed = this.taskDisplay.classList.contains("collapsed");
+                if (isCollapsed) {
+                  this.taskDisplay.classList.remove("collapsed");
+                  this.btnShowMore.textContent = this.t("showLess");
+                } else {
+                  this.taskDisplay.classList.add("collapsed");
+                  this.btnShowMore.textContent = this.t("showMore");
+                }
+              });
+            }
+
+            document.querySelectorAll("[data-ai-action]").forEach((button) => {
+              button.addEventListener("click", () => {
+                const action = button.dataset.aiAction;
+                if (action === "addTask" || action === "editTask") {
+                  this.startTaskMode();
+                } else if (action === "removeTask") {
+                  this.taskInput.value = "";
+                  this.updateTaskButtons();
+                  this.ide.saveEditorState();
+                } else if (action === "generateTask") {
+                  this.generateRandomTask();
+                } else {
+                  this.runQuickAction(action);
+                }
+              });
+            });
 
           this.btnSend.addEventListener("click", () => this.sendMessage());
           this.input.addEventListener("keydown", (e) => {
@@ -2077,6 +2556,120 @@ HOW YOU HELP
           this.resizeGutter.addEventListener("mousedown", (event) =>
             this.startResize(event),
           );
+        }
+
+        loadMinimalistState() {
+          const minimal = localStorage.getItem("pyide_ai_minimal") === "true";
+          if (minimal && this.qaContainer) {
+            this.qaContainer.classList.add("minimalist");
+            const icon = this.btnToggleMinimal?.querySelector("i");
+            if (icon) {
+              icon.className = "ph ph-caret-up";
+            }
+          }
+        }
+
+        toggleMinimalist() {
+          if (!this.qaContainer) return;
+          const isMinimal = this.qaContainer.classList.toggle("minimalist");
+          localStorage.setItem("pyide_ai_minimal", isMinimal);
+          
+          const icon = this.btnToggleMinimal?.querySelector("i");
+          if (icon) {
+            icon.className = isMinimal ? "ph ph-caret-up" : "ph ph-caret-down";
+          }
+        }
+
+        updateTaskButtons() {
+          const hasTask = this.taskInput.value.trim().length > 0;
+          if (hasTask) {
+            this.qaGroupTaskEmpty.classList.add("hidden");
+            this.qaGroupTaskActive.classList.remove("hidden");
+            if (this.taskDisplay) {
+              this.taskDisplay.textContent = this.taskInput.value;
+              this.taskDisplay.classList.add("collapsed");
+              if (this.btnShowMore) {
+                this.btnShowMore.textContent = this.t("showMore");
+                this.btnShowMore.classList.remove("hidden");
+                requestAnimationFrame(() => {
+                  if (this.taskDisplay.scrollHeight <= this.taskDisplay.clientHeight) {
+                     this.btnShowMore.classList.add("hidden");
+                  } else {
+                     this.btnShowMore.classList.remove("hidden");
+                  }
+                });
+              }
+            }
+          } else {
+            this.qaGroupTaskEmpty.classList.remove("hidden");
+            this.qaGroupTaskActive.classList.add("hidden");
+          }
+        }
+
+        startTaskMode() {
+          this.chatInputArea.classList.add("task-mode");
+          this.taskInput.focus();
+        }
+
+        stopTaskMode() {
+          this.chatInputArea.classList.remove("task-mode");
+          // Revert changes if user actually modified input but cancelled, but for simplicity we let it be
+        }
+
+        saveTask() {
+          this.chatInputArea.classList.remove("task-mode");
+          this.updateTaskButtons();
+          this.ide.saveEditorState();
+          this.resetRung("explainTask");
+          this.resetRung("showExample");
+        }
+
+        async generateRandomTask() {
+          const config = this.ensureConfigReady();
+          if (!config) return;
+
+          this.setBusy(true);
+          this.taskInput.value = "";
+
+          this.toggle(true);
+          const responseBody = this.addMessage("ai", this.t("thinking"));
+
+          const prompt = `You are a programming teacher. Generate a single, short, practical Python programming exercise suitable for a beginner to intermediate learner. Do NOT provide the solution code. Keep it under 5 sentences. Briefly describe the goal and challenge the user to write code that accomplishes it. Provide ONLY the task description, no greetings. Language to respond in: ${config.language}`;
+
+          try {
+            let fullTaskText = "";
+            await this.streamPrompt(config, prompt, (text) => {
+              fullTaskText = text;
+              this.taskInput.value = text;
+              this.updateTaskButtons();
+            });
+            this.ide.saveEditorState();
+            
+            responseBody.innerHTML = marked.parse(this.t("taskGeneratedMessage") + "\n\n" + fullTaskText);
+            this.messages.push({ role: "assistant", content: this.t("taskGeneratedMessage") + "\n\n" + fullTaskText });
+            this.saveChatState();
+            this.resetRung("explainTask");
+            this.resetRung("showExample");
+          } catch (err) {
+            responseBody.innerHTML = `Error generating task: ${err.message}`;
+          } finally {
+            this.setBusy(false);
+          }
+        }
+
+        updateRungLabels() {
+          for (const [action, maxRung] of Object.entries(this.maxRungs)) {
+            const currentRung = this.ladders[action] || 1;
+            const countElement = document.querySelector(`.rung-count[data-rung-for="${action}"]`);
+            if (countElement) {
+              countElement.textContent = ` [${Math.min(currentRung, maxRung)}/${maxRung}]`;
+            }
+            // Disable the button if limit reached
+            const btn = document.querySelector(`[data-ai-action="${action}"]`);
+            if (btn) {
+              btn.disabled = currentRung > maxRung;
+            }
+          }
         }
 
         renderWelcomeMessage(loadedFromUrl = false) {
@@ -2096,7 +2689,6 @@ ${this.t("welcomeBody")}
 ${this.t("welcomeBody2")}
 
 ${urlNote}`,
-            { badge: "Neko AI" },
           );
         }
 
@@ -2268,9 +2860,7 @@ ${urlNote}`,
           try {
             const config = this.getConfig();
             this.persistConfig(config);
-            this.addMessage("ai", this.t("settingsSaved"), {
-              badge: this.t("saved"),
-            });
+            this.addMessage("ai", this.t("settingsSaved"));
           } catch (e) {
             alert("Could not save settings to LocalStorage.");
           }
@@ -2309,11 +2899,41 @@ ${urlNote}`,
           const bubble = document.createElement("div");
           bubble.className = "message-bubble";
 
-          if (options.badge) {
-            const badge = document.createElement("div");
-            badge.className = "message-badge";
-            badge.textContent = options.badge;
-            bubble.appendChild(badge);
+          // Structured Header for AI
+          if (role === "ai") {
+            const header = document.createElement("div");
+            header.className = "message-header";
+            
+            const name = document.createElement("span");
+            name.className = "messenger-name";
+            name.textContent = "Neko AI";
+            header.appendChild(name);
+
+            // Handle Action Badges (e.g., Explain Task [1/3])
+            if (options.action && this.actionMeta[options.action]) {
+              const meta = this.actionMeta[options.action];
+              const badge = document.createElement("div");
+              badge.className = `action-badge ${meta.class}`;
+              
+              const icon = document.createElement("i");
+              icon.className = `ph ${meta.icon}`;
+              badge.appendChild(icon);
+              
+              const label = document.createElement("span");
+              const rungText = options.rung ? ` [${options.rung}/${this.maxRungs[options.action]}]` : "";
+              label.textContent = this.t(meta.labelKey) + rungText;
+              badge.appendChild(label);
+              
+              header.appendChild(badge);
+            } else if (options.badge) {
+              // Legacy/Fallback badge
+              const badge = document.createElement("div");
+              badge.className = "action-badge" + (options.class ? " " + options.class : "");
+              badge.textContent = options.badge;
+              header.appendChild(badge);
+            }
+            
+            bubble.appendChild(header);
           }
 
           const body = document.createElement("div");
@@ -2325,19 +2945,14 @@ ${urlNote}`,
           this.chatHistory.appendChild(wrapper);
           this.chatHistory.scrollTop = this.chatHistory.scrollHeight;
 
-          if (!options.skipSave) {
-            // We only save to memory and storage if it's a NEW message
-            // (skipSave is true when restoring from localStorage)
-            // But wait, the messages array is already updated in the callers.
-            // Let's rely on the callers to push to messages and then call saveChatState.
-          }
-
           return body;
         }
 
         clearChat() {
+          if (!window.confirm(this.t("confirmClearChat"))) return;
           this.messages = [];
           this.ladders = this.createFreshLadders();
+          this.updateRungLabels();
           localStorage.removeItem("pyide_chat_state");
           this.renderWelcomeMessage(false);
         }
@@ -2629,33 +3244,39 @@ Instruction: ${this.getLadderInstruction(type, rung)}
 
           this.toggle(true);
           this.addMessage("user", userLabel);
-          this.btnSend.disabled = true;
+          
+          this.setBusy(true);
 
           const responseBody = this.addMessage("ai", this.t("thinking"), {
-            badge: this.t("rungBadge", { count: currentRung }),
+            action: action,
+            rung: Math.min(currentRung, this.maxRungs[action])
           });
-          let fullResponse = "";
+          let fullResponseText = "";
 
           try {
             await this.streamPrompt(
               config,
               this.buildActionPrompt(action, currentRung, config.language),
               (text) => {
-                fullResponse = text;
-                responseBody.innerHTML = marked.parse(fullResponse);
+                fullResponseText = text;
+                responseBody.innerHTML = marked.parse(fullResponseText);
                 this.chatHistory.scrollTop = this.chatHistory.scrollHeight;
               },
             );
 
             this.messages.push({ role: "user", content: userLabel });
-            this.messages.push({ role: "assistant", content: fullResponse });
-            if (this.ladders[action] < this.maxRungs[action])
+            this.messages.push({ role: "assistant", content: fullResponseText });
+            if (this.ladders[action] < this.maxRungs[action]) {
               this.ladders[action] += 1;
+            } else if (this.ladders[action] === this.maxRungs[action]) {
+              this.ladders[action] += 1; // Mark as exceeded to distinguish visual state if needed
+            }
+            this.updateRungLabels();
             this.saveChatState();
           } catch (err) {
             responseBody.textContent = `Error: ${err.message}`;
           } finally {
-            this.btnSend.disabled = false;
+            this.setBusy(false);
           }
         }
 
@@ -2667,31 +3288,30 @@ Instruction: ${this.getLadderInstruction(type, rung)}
           this.toggle(true);
           this.input.value = "";
           this.addMessage("user", userText);
-          this.btnSend.disabled = true;
+          
+          this.setBusy(true);
 
-          const responseBody = this.addMessage("ai", this.t("thinking"), {
-            badge: this.t("nekoAi"),
-          });
-          let fullResponse = "";
+          const responseBody = this.addMessage("ai", this.t("thinking"));
+          let fullResponseText = "";
 
           try {
             await this.streamPrompt(
               config,
               this.buildConversationPrompt(userText, config.language),
               (text) => {
-                fullResponse = text;
-                responseBody.innerHTML = marked.parse(fullResponse);
+                fullResponseText = text;
+                responseBody.innerHTML = marked.parse(fullResponseText);
                 this.chatHistory.scrollTop = this.chatHistory.scrollHeight;
               },
             );
 
             this.messages.push({ role: "user", content: userText });
-            this.messages.push({ role: "assistant", content: fullResponse });
+            this.messages.push({ role: "assistant", content: fullResponseText });
             this.saveChatState();
           } catch (err) {
             responseBody.textContent = `Error: ${err.message}`;
           } finally {
-            this.btnSend.disabled = false;
+            this.setBusy(false);
           }
         }
 
@@ -2806,6 +3426,10 @@ Instruction: ${this.getLadderInstruction(type, rung)}
               matchBrackets: true,
             },
           );
+          
+          this.editor.on("change", () => {
+            if (this.ai) this.ai.resetRung("explainCode");
+          });
 
           this.btnRun = document.getElementById("btn-run");
           this.status = document.getElementById("status");
@@ -2883,13 +3507,13 @@ Instruction: ${this.getLadderInstruction(type, rung)}
             // Switch to Dark
             document.body.removeAttribute("data-theme");
             this.editor.setOption("theme", "dracula");
-            document.getElementById("btn-theme").textContent = "🌙";
+            document.getElementById("btn-theme").innerHTML = '<i class="ph ph-moon"></i>';
             localStorage.setItem("pyide_theme", "dark");
           } else {
             // Switch to Light
             document.body.setAttribute("data-theme", "light");
             this.editor.setOption("theme", "eclipse");
-            document.getElementById("btn-theme").textContent = "☀️";
+            document.getElementById("btn-theme").innerHTML = '<i class="ph ph-sun"></i>';
             localStorage.setItem("pyide_theme", "light");
           }
         }
@@ -2916,7 +3540,10 @@ Instruction: ${this.getLadderInstruction(type, rung)}
 
             if (now - state.timestamp < fifteenMinutes) {
               if (state.code) this.editor.setValue(state.code);
-              if (state.task) document.getElementById("ai-task").value = state.task;
+              if (state.task) {
+                this.ai.taskInput.value = state.task;
+              }
+              this.ai.updateTaskButtons();
               if (window.NekoLogger) window.NekoLogger.log(`Editor state restored. Code len: ${state.code?.length}`);
             } else {
               if (window.NekoLogger) window.NekoLogger.log(`Editor state expired.`);
@@ -2932,12 +3559,12 @@ Instruction: ${this.getLadderInstruction(type, rung)}
           if (savedTheme === "light") {
             document.body.setAttribute("data-theme", "light");
             this.editor.setOption("theme", "eclipse");
-            document.getElementById("btn-theme").textContent = "☀️";
+            document.getElementById("btn-theme").innerHTML = '<i class="ph ph-sun"></i>';
           } else {
             // Default Dark
             document.body.removeAttribute("data-theme");
             this.editor.setOption("theme", "dracula");
-            document.getElementById("btn-theme").textContent = "🌙";
+            document.getElementById("btn-theme").innerHTML = '<i class="ph ph-moon"></i>';
           }
         }
 
@@ -3029,6 +3656,8 @@ Instruction: ${this.getLadderInstruction(type, rung)}
             const code = this.editor.getValue();
             this.lastExecutedCode = code;
             this.console.startNewRun();
+            
+            if (this.ai) this.ai.resetRung("explainError");
 
             this.setRun(true);
             this.worker.postMessage({ cmd: "run", code: code });
@@ -3080,19 +3709,19 @@ Instruction: ${this.getLadderInstruction(type, rung)}
 
         setRun(running) {
           this.isBusy = running;
-          const icon = document.getElementById("run-icon");
+          const container = document.getElementById("run-icon");
           const text = document.getElementById("run-label");
           if (running) {
             this.btnRun.className = "std-btn stop-btn";
-            icon.textContent = "⏹";
-            text.textContent = this.t("stop");
+            if (container) container.innerHTML = '<i class="ph ph-stop"></i>';
+            if (text) text.textContent = this.t("stop");
             this.statusKey = "running";
             this.updateStatusLabel();
             this.status.className = "status-badge busy";
           } else {
             this.btnRun.className = "std-btn primary";
-            icon.textContent = "▶";
-            text.textContent = this.t("run");
+            if (container) container.innerHTML = '<i class="ph ph-play"></i>';
+            if (text) text.textContent = this.t("run");
             this.statusKey = "ready";
             this.updateStatusLabel();
             this.status.className = "status-badge ready";
