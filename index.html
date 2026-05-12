@@ -1438,7 +1438,7 @@
               <span id="run-icon"><i class="ph ph-play"></i></span>
               <span id="run-label" data-i18n="run">Run</span>
             </button>
-            <button id="btn-packages" class="std-btn">
+            <button id="btn-packages" class="std-btn" style="display:none">
               <i class="ph ph-package"></i> <span data-i18n="packages">Packages</span>
             </button>
           </div>
@@ -3432,7 +3432,20 @@ Instruction: ${this.getLadderInstruction(type, rung)}
               theme: "dracula",
               lineNumbers: true,
               indentUnit: 4,
+              tabSize: 4,
+              indentWithTabs: false,
               matchBrackets: true,
+              extraKeys: {
+                Tab: (cm) => {
+                  if (cm.somethingSelected()) {
+                    cm.indentSelection("add");
+                  } else {
+                    const spaces = " ".repeat(cm.getOption("indentUnit"));
+                    cm.replaceSelection(spaces, "end", "+input");
+                  }
+                },
+                "Shift-Tab": (cm) => cm.indentSelection("subtract"),
+              },
             },
           );
           
@@ -3458,6 +3471,7 @@ Instruction: ${this.getLadderInstruction(type, rung)}
           this.dragController = new DragController();
           this.loadTheme();
           this.loadEditorState(); // Restore code and task
+          this.applyUrlEditorParams(); // URL params override saved state
           this.refreshLanguageState();
           window.addEventListener("pyide:language-changed", () =>
             this.refreshLanguageState(),
@@ -3560,6 +3574,63 @@ Instruction: ${this.getLadderInstruction(type, rung)}
             }
           } catch (e) {
             console.error("Failed to load editor state:", e);
+          }
+        }
+
+        applyUrlEditorParams() {
+          try {
+            const params = new URLSearchParams(window.location.search);
+            const codeAliases = ["code", "initialCode"];
+            const taskAliases = ["task", "initialTask"];
+            const panelAliases = ["aiPanel", "panel", "neko"];
+
+            let appliedAny = false;
+
+            const readFirst = (aliases) => {
+              for (const alias of aliases) {
+                if (params.has(alias)) return params.get(alias);
+              }
+              return null;
+            };
+
+            const rawCode = readFirst(codeAliases);
+            if (rawCode !== null) {
+              const normalized = rawCode.replace(/\t/g, "    ");
+              this.editor.setValue(normalized);
+              appliedAny = true;
+            }
+
+            const rawTask = readFirst(taskAliases);
+            if (rawTask !== null) {
+              this.ai.taskInput.value = rawTask;
+              this.ai.updateTaskButtons();
+              this.ai.resetRung("explainTask");
+              appliedAny = true;
+            }
+
+            const rawPanel = readFirst(panelAliases);
+            if (rawPanel !== null) {
+              const truthy = ["1", "true", "yes", "open"].includes(
+                String(rawPanel).trim().toLowerCase(),
+              );
+              this.ai.toggle(truthy);
+              appliedAny = true;
+            }
+
+            if (appliedAny) {
+              this.saveEditorState();
+              const url = new URL(window.location.href);
+              [...codeAliases, ...taskAliases, ...panelAliases].forEach((k) =>
+                url.searchParams.delete(k),
+              );
+              const query = url.searchParams.toString();
+              const cleanUrl = `${url.pathname}${query ? `?${query}` : ""}${url.hash}`;
+              window.history.replaceState({}, "", cleanUrl);
+              if (window.NekoLogger)
+                window.NekoLogger.log("Applied URL editor params.");
+            }
+          } catch (e) {
+            console.error("Failed to apply URL editor params:", e);
           }
         }
 
